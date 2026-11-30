@@ -124,6 +124,17 @@ $m$序列、非连续型L-G抽头模型和改进随机平移替代法的宽间�
 \end{equation}
 附近，经过带通滤波和MFSK能量判决即可恢复当前时隙的符号。该模型将跳频同步误差直接纳入接收频率位置，为后续同步检测、非相干解调和误码率分析提供统一基础。
 
+式~\eqref{eq:chap03_baseband}--\eqref{eq:chap03_intermediate_frequency}所描述的收发处理过程及其信道叠加关系可用图~\ref{fig:chap03_math_model}统一表示。图中发送端先由MFSK调制得到基带信号$a(t)$，再与跳频载波$h(t)$混频形成发射信号$s(t)$；水声信道按式~\eqref{eq:chap03_hopping_channel}将多径分量、加性噪声$n(t)$和外部干扰$J(t)$叠加到$s(t)$上，形成接收信号$r(t)$。接收端用本地载波$c_k(t)$与$r(t)$混频，将当前时隙的有用分量搬移至$f_{\mathrm{IF},k}$附近，经带通滤波抑制带外分量后由解调器完成符号判决。两处载波之间的频率偏差$\varepsilon_k$体现为混频输出位置的偏移，因此该图不仅描述信号流向，也标明了同步误差进入解调链路的环节。
+
+\begin{figure}[htbp]
+ \centering
+ \begin{tikzpicture}[x=1cm,y=1cm]
+  \input{figures/fh_math_model.tex}
+ \end{tikzpicture}
+ \caption[跳频通信系统数学模型]{跳频通信系统数学模型}
+ \label{fig:chap03_math_model}
+\end{figure}
+
 上述各式中的基准频率$f_h(k)$与驻留时间$T_h$并非可任意取值，二者分别由可用频点划分和跳频时序组织确定。项目资料给出的接收带通范围为$9$--$13\,\mathrm{kHz}$。在此范围内，频点间隔需同时满足滤波器分辨率、最大预期频偏、MFSK正交条件和换能器频响约束。若可用频点集合记为
 \[
 \mathcal{F}=\{f_0,f_1,\ldots,f_{N_f-1}\},

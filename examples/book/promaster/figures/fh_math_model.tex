@@ -1,0 +1,71 @@
+% 跳频通信系统数学模型（由 body/chap03.tex 的 tikzpicture 以 \input 引入，单位 cm）
+%
+% 走线原则：
+%   1. 主链自左向右单排推进：信息序列—MFSK 调制—跳频混频—信道叠加—接收混频—
+%      带通滤波—解调—判决输出，与式 (3-1)~(3-6) 的推导顺序一致，全图无回折走线。
+%   2. 两处本地载波均自下方竖直注入。发端载波同时含跳频基准频率与 MFSK 频偏，
+%      收端载波为本地参考；两支载波文字分别以东北、西北角锚定在混频器下方，
+%      使两条长公式向外侧伸出，而不在混频器正下方相互压盖。
+%   3. 信道叠加圆点的三路输入对应式 (3-5)：左上斜插多径求和项，竖直输入加性噪声，
+%      右上斜插外部干扰；三支箭头互不交叉，也不跨越主链。
+%   4. 顶部三段花括号按“发射端—信道—接收端”划分，中间一段与叠加圆点严格对齐，
+%      表示多径、噪声与干扰在此汇入信道。
+\tikzset{
+  fhm blk/.style={draw, rectangle, minimum height=0.80cm, inner sep=2pt,
+    align=center, font=\footnotesize, line width=0.5pt},
+  fhm mul/.style={draw, circle, inner sep=0pt, minimum size=0.60cm,
+    font=\footnotesize, line width=0.5pt},
+  fhm add/.style={draw, circle, inner sep=0pt, minimum size=0.64cm,
+    font=\footnotesize, line width=0.5pt},
+  fhm arr/.style={-latex, line width=0.5pt},
+  fhm tag/.style={font=\footnotesize},
+  fhm eq/.style={font=\footnotesize},
+  fhm brace/.style={decorate, decoration={brace, amplitude=5pt, raise=3pt},
+    line width=0.4pt}
+}
+
+% ---------------- 主链 ----------------
+\node[fhm blk, text width=1.60cm] (f-src) at (1.00,0) {信息序列\\$\{d_k\}$};
+\node[fhm blk, text width=1.00cm] (f-mod) at (3.10,0) {MFSK\\调制};
+\node[fhm mul] (f-mix1) at (4.85,0) {$\times$};
+\node[fhm add] (f-sum) at (6.95,0) {$+$};
+\node[fhm mul] (f-mix2) at (9.05,0) {$\times$};
+\node[fhm blk, text width=1.15cm] (f-bpf) at (10.85,0) {带通\\滤波器};
+\node[fhm blk, text width=0.85cm] (f-dem) at (12.75,0) {解调};
+\node[fhm blk, text width=1.60cm] (f-dst) at (14.60,0) {信息序列\\$\{\hat{d}_k\}$};
+
+% ---------------- 主链连线与段间信号标注 ----------------
+\draw[fhm arr] (f-src.east) -- (f-mod.west);
+\draw[fhm arr] (f-mod.east) -- node[fhm tag, above=1pt] {$a(t)$} (f-mix1.west);
+\draw[fhm arr] (f-mix1.east) -- node[fhm tag, above=1pt] {$s(t)$} (f-sum.west);
+\draw[fhm arr] (f-sum.east) -- node[fhm tag, above=1pt] {$r(t)$} (f-mix2.west);
+\draw[fhm arr] (f-mix2.east) -- node[fhm eq, above=1pt] {$r_{\mathrm{IF}}(t)$} (f-bpf.west);
+\draw[fhm arr] (f-bpf.east) -- (f-dem.west);
+\draw[fhm arr] (f-dem.east) -- (f-dst.west);
+
+% ---------------- 本地载波（下方注入） ----------------
+\draw[fhm arr] (4.85,-1.05) -- (f-mix1.south);
+\draw[fhm arr] (9.05,-1.05) -- (f-mix2.south);
+\node[fhm eq, anchor=north east] at (4.85,-1.12)
+  {$h(t)=\cos\big[2\pi\big(f_h(k)+m_k\Delta f\big)t+\varphi_k\big]$};
+\node[fhm eq, anchor=north west] at (9.05,-1.12)
+  {$c_k(t)=\cos\big[2\pi f_h'(k)t+\phi_k'\big]$};
+
+% ---------------- 信道输入（多径、噪声、干扰） ----------------
+% 三路输入分两排布置：多径求和式单独占上排并居中于叠加圆点，噪声与干扰占下排，
+% 使最宽的求和式完整落在“信道”括号范围内，而三条箭头仍互不交叉。
+\node[fhm eq, anchor=south] (f-mp) at (6.95,2.02)
+  {$\sum_{\ell=1}^{L}\alpha_\ell s(t-\tau_\ell)\,e^{j2\pi\nu_\ell t}$};
+\draw[fhm arr] ([xshift=4pt]f-mp.south west) -- (6.72,0.325);
+\node[fhm tag, anchor=south] (f-n) at (6.95,1.30) {$n(t)$};
+\draw[fhm arr] (6.95,1.24) -- (f-sum.north);
+\node[fhm tag, anchor=south] (f-j) at (7.76,1.30) {$J(t)$};
+\draw[fhm arr] (7.66,1.22) -- (7.18,0.325);
+
+% ---------------- 发射端 / 信道 / 接收端 ----------------
+\draw[fhm brace] (0.13,2.62) -- (5.18,2.62);
+\node[fhm tag, anchor=south] at (2.66,2.94) {发射端};
+\draw[fhm brace] (5.34,2.62) -- (8.56,2.62);
+\node[fhm tag, anchor=south] at (6.95,2.94) {信道};
+\draw[fhm brace] (8.72,2.62) -- (15.47,2.62);
+\node[fhm tag, anchor=south] at (12.10,2.94) {接收端};
