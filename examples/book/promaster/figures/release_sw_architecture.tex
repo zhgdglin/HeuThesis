@@ -1,0 +1,98 @@
+% 声学释放器软件系统架构（由 body/chap05.tex 的 tikzpicture 以 \input 引入，单位 cm）
+%
+% 走线原则：
+% 1. 主链自上而下单列推进，覆盖“初始化—休眠唤醒—采样与乒乓缓存—同步与测距—解码—按帧
+%      类型分派”的常驻流程；其中“休眠检测”“缓冲区存满”“同步到达”三处判决失败均不进入下行
+%      处理，而是回到监听或转为发送应答，与本文章节所述的休眠唤醒、事件驱动机制一致。
+%   2. 帧类型分派只设“释放指令—其他指令”一级串联判决：释放指令向右展开为一条支链，
+%      其他指令留在主链末端；测距不单独占用一种帧类型，其支链改由“同步信号检测”引出。
+%   3. 测距复用同步头：同步头相关峰同时给出帧起点估计与测距时间戳，故测距支链自同步检测
+%      节点引出，经“回送测距应答并记录时间戳”后执行“测距解算”，对应本文测距算法由同步
+%      相关峰出发、经处理延时扣除与首达径判决给出距离的次序。
+%   4. 全程使用五条互不相同的竖直走线通道：缓冲区未满的折返用 ±4.40，同步超时的回流用
+%      -5.70，唤醒失败的折返用 4.90，测距支链的下行用 9.35；通道彼此分开，避免折返线
+%      穿过任何节点或标注。
+\tikzset{
+  sw blk/.style={draw, rectangle, minimum width=7.60cm, minimum height=0.70cm,
+    inner sep=2pt, align=center, font=\small, line width=0.5pt, fill=white},
+  sw dec/.style={draw, rectangle, rounded corners=4pt, minimum width=7.60cm,
+    minimum height=0.70cm, inner sep=2pt, align=center, font=\small,
+    line width=0.5pt, fill=black!5},
+  sw term/.style={draw, rounded corners=2pt, rectangle, minimum width=7.60cm,
+    minimum height=0.70cm, inner sep=2pt, align=center, font=\small, line width=0.5pt},
+  sw sub/.style={draw, rounded corners=2pt, rectangle, minimum width=4.60cm,
+    minimum height=0.70cm, inner sep=2pt, align=center, font=\small,
+    line width=0.5pt, fill=black!5},
+  sw ddec/.style={draw, rectangle, rounded corners=4pt, minimum width=3.40cm,
+    minimum height=0.70cm, inner sep=2pt, align=center, font=\small,
+    line width=0.5pt, fill=black!5},
+  sw arr/.style={-latex, line width=0.5pt},
+  sw fail/.style={-latex, dashed, line width=0.45pt},
+  sw loop/.style={-latex, line width=0.45pt},
+  sw tag/.style={font=\small}
+}
+
+% ---------------- 主链 ----------------
+\node[sw term] (w-boot) at (0,0)     {系统启动};
+\node[sw blk]  (w-init) at (0,-1.00) {驱动程序配置、初始化};
+\node[sw dec]  (w-wake) at (0,-2.00) {休眠检测电路检测到唤醒信号？};
+\node[sw blk]  (w-samp) at (0,-3.10) {采样};
+\node[sw ddec] (w-buf1) at (-2.40,-4.35) {数据缓冲区 1\\已存满？};
+\node[sw ddec] (w-buf2) at (2.40,-4.35)  {数据缓冲区 2\\已存满？};
+\node[sw blk]  (w-ping) at (0,-5.90) {乒乓缓存切换（读/写缓冲区对调）};
+\node[sw blk]  (w-sync) at (0,-6.95) {同步信号检测};
+\node[sw dec]  (w-tmo)  at (0,-8.05) {同步信号在 $5\,\mathrm{min}$ 内到达？};
+\node[sw blk]  (w-dec)  at (0,-9.15) {通信信号解码};
+\node[sw dec]  (w-rel)  at (0,-10.25){帧为释放指令？};
+\node[sw blk]  (w-oth)  at (0,-11.35){执行其他指令，发送应答（重置定时器）};
+
+\foreach \a/\b in {w-boot/w-init,w-init/w-wake,w-wake/w-samp,
+  w-ping/w-sync,w-sync/w-tmo,w-tmo/w-dec,w-dec/w-rel,w-rel/w-oth}{%
+  \draw[sw arr] (\a) -- (\b);
+}
+
+% ---------------- 采样分支：缓冲区分流与乒乓切换 ----------------
+% 两根支路在 j 点汇合后由 ping 节点顶部输入，避免自左右锚点水平进入时横穿节点文字
+\coordinate (j) at (0,-5.30);
+\draw[sw arr] (w-samp.south) -- (0,-3.75);
+\draw[sw arr] (0,-3.75) -- (-2.40,-3.75) -- (w-buf1.north);
+\draw[sw arr] (0,-3.75) -- (2.40,-3.75) -- (w-buf2.north);
+\draw[sw arr] (w-buf1.south) -- (-2.40,-5.30) -- (j);
+\draw[sw arr] (w-buf2.south) -- (2.40,-5.30) -- (j);
+\draw[sw arr] (j) -- (w-ping.north);
+
+% ---------------- 右侧支链：释放指令与测距（复用同步头） ----------------
+\node[sw sub] (w-fire) at (6.90,-10.25) {释放声学释放器};
+\node[sw sub] (w-back) at (6.90,-11.35) {回收仪器};
+\node[sw sub] (w-ack)  at (6.90,-12.45) {回送测距应答，记录 $t_2$、$t_3$};
+\node[sw sub] (w-solve) at (6.90,-13.55) {测距解算：扣除 $\hat\tau_{\mathrm{proc}}$\\取首达径、声线反演得 $R$};
+\node[sw sub] (w-dist) at (6.90,-14.65) {输出距离与状态};
+
+\draw[sw arr] (w-rel.east) -- (w-fire.west);
+\draw[sw arr] (w-fire.south) -- (w-back.north);
+% 测距支链自同步检测引出于右外侧下行（x=9.35，位于右侧支链节点的右边缘之外），
+% 再由应答节点东侧接入，全程不与其他支路相交
+\draw[sw arr] (w-sync.east) -- (9.35,-6.95) -- (9.35,-12.45) -- (w-ack.east);
+\draw[sw arr] (w-ack.south) -- (w-solve.north);
+\draw[sw arr] (w-solve.south) -- (w-dist.north);
+
+% ---------------- 判决失败与超时：回流 ----------------
+% 唤醒失败：沿外侧通道折回，不进入采样
+\draw[sw loop] (w-wake.east) -- (4.90,-2.00) -- (4.90,-1.45) -- (0.60,-1.45) -- (0.60,-1.65);
+\node[sw tag, anchor=west] at (5.00,-2.00) {否};
+% 缓冲区未存满：各自沿 ±4.40 通道折回采样，标注置于水平段外侧
+\draw[sw fail] (w-buf1.west) -- (-4.40,-4.35) -- (-4.40,-3.10) -- (w-samp.west);
+\draw[sw fail] (w-buf2.east) -- (4.40,-4.35) -- (4.40,-3.10) -- (w-samp.east);
+\node[sw tag, anchor=east] at (-4.55,-4.35) {否};
+\node[sw tag, anchor=west] at (4.55,-4.35) {否};
+\node[sw tag, anchor=west] at (-2.15,-5.30) {是};
+\node[sw tag, anchor=east] at (2.15,-5.30) {是};
+% 同步超时：沿左侧外侧通道下行，直接转为发送应答
+\draw[sw fail] (w-tmo.west) -- (-5.70,-8.05) -- (-5.70,-11.35) -- (w-oth.west);
+\node[sw tag, anchor=east] at (-5.80,-8.05) {否};
+% 帧类型判决的分支标注
+\node[sw tag, anchor=west] at (0.16,-9.75) {否};
+\node[sw tag, anchor=south] at (4.20,-10.25) {是};
+\node[sw tag, anchor=west] at (0.16,-10.80) {否};
+% 测距支链的引出标注（复用同步头获得的帧起点与时间戳）
+\node[sw tag, anchor=south] at (7.60,-7.05) {测距时间戳};

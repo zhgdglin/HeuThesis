@@ -11,11 +11,22 @@
 \chapter{声学释放器的软硬件平台搭建与功能验证}[Hardware and Software Platform Development and Functional Verification of an Acoustic Release System]
 \label{chap05}
 
-本章依据论文思路介绍声学释放器软硬件平台搭建和功能验证。首先说明系统组成与硬件方案，再介绍软件模块和通信、测距算法的部署关系；随后给出参数配置、实验环境及测试方法。仿真与实测结果目前尚未提供，因此相关结果位置保留为待补内容，不将计划中的测试写作已完成结论。
+本章依据本文思路介绍声学释放器软硬件平台搭建和功能验证。首先说明系统组成与硬件方案，再介绍软件模块和通信、测距算法的部署关系；随后给出参数配置、实验环境及测试方法。仿真与实测结果目前尚未提供，因此相关结果位置保留为待补内容，不将计划中的测试写作已完成结论。
 
 \section{系统总体方案}[Overall Architecture]
 
-本文设计的声学释放器系统由甲板单元、水下机、换能器组件和机械释放机构组成。甲板单元负责指令生成、发射控制、应答接收、测距计算与人机交互；水下机负责信号接收与解调、身份识别、应答发射、状态管理及释放执行；机械释放机构完成最终的物理解锁动作。系统总体设计原则如下：
+本文设计的声学释放器系统由甲板单元、水下机、换能器组件和机械释放机构组成。甲板单元负责指令生成、发射控制、应答接收、测距计算与人机交互；水下机负责信号接收与解调、身份识别、应答发射、状态管理及释放执行；机械释放机构完成最终的物理解锁动作。声学释放器的研制实践表明，这种“甲板端—水下机—换能器—执行机构”的分工是释放类设备的通用组成\cite{QiuJianJunShengXueShiFangQiYanZhi2006,ZhangJiaShengXueShiFangQiGuanJianGongNengDanYuanSheJiYuShiXian2009,XiaDongShengXueShiFangQiShuZiDianLuSheJiYuShiXian2011}，后续章节的模块划分与验证项目均沿用该结构。声学链路为半双工方式，指令与应答共用同一对收发合置换能器，其硬件系统架构如图~\ref{fig:chap05_hw_arch}所示。图中上、下两个分组分别为水面甲板单元与水下声学释放器：两者均以收发合置换能器为对外接口，一端“接收—解码—人机交互”与另一端“接收—解码—指令执行”各自构成接收主链，回传方向则分别由遥控指令编码与反馈指令编码完成，因此指令与应答在网络层是对称的。
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[x=1cm,y=1cm]
+   \input{figures/release_hw_architecture.tex}
+  \end{tikzpicture}
+  \caption[声学释放器硬件系统架构]{声学释放器硬件系统架构}
+  \label{fig:chap05_hw_arch}
+\end{figure}
+
+系统总体设计原则如下：
 
 \begin{enumerate}
   \item 以可靠执行为首要目标，通信、控制与执行分层实现；
@@ -24,13 +35,14 @@
   \item 以测试可验证性为导向，关键链路均支持时序观测与参数标定。
 \end{enumerate}
 
+
 \section{硬件平台设计}[Hardware Platform Design]
 
 \subsection{水下机硬件设计}
 
-项目材料给出的接收链路包括 $9$--$13\,\mathrm{kHz}$ 四阶有源带通滤波器，以及总增益最高约 $84\,\mathrm{dB}$ 的前置放大链路，其中包含固定增益和由 MCU 控制的分档可变增益。材料还给出 $12\,\mathrm{kHz}$ 附近的换能器接收灵敏度约为 $-177.2\,\mathrm{dB}$，发射声源级不低于约 $190\,\mathrm{dB}$ 的项目指标。上述单位基准、测量条件及其与最终硬件版本的对应关系应在定稿前依据原始规格书和测量记录复核；若无法核验，不将其作为精确链路预算输入。
+项目材料给出的接收链路包括 $9$--$13\,\mathrm{kHz}$ 四阶有源带通滤波器，以及总增益最高约 $84\,\mathrm{dB}$ 的前置放大链路，其中包含固定增益和由 MCU 控制的分档可变增益。接收前端采用“固定增益 + 可变增益 + 带通滤波”的分级结构，是声学释放器适应不同传播距离与动态范围要求的常见做法\cite{QiFuQiangShengXueShiFangQiTongXinMoKuaiDeYanJiuYuSheJi2014,YiQinFengShengXueShiFangQiYingJianSheJiYuCeJuJiShuYanJiu2024}，本文沿用该结构以兼顾近场强信号与远场弱信号。材料还给出 $12\,\mathrm{kHz}$ 附近的换能器接收灵敏度约为 $-177.2\,\mathrm{dB}$，发射声源级不低于约 $190\,\mathrm{dB}$ 的项目指标。上述单位基准、测量条件及其与最终硬件版本的对应关系应在定稿前依据原始规格书和测量记录复核；若无法核验，不将其作为精确链路预算输入。
 
-项目技术材料还记载算法移植目标平台为 STM32H750VBT6。正文应按实物原理图和固件确认换能器接口、ADC/DAC 或外部采集器件、时钟、功率放大和收发切换电路。当前材料未充分说明完整硬件链路，故本节仅保留已识别的主控与接收前端信息，其余模块型号和参数待实物资料补充。
+项目技术材料还记载算法移植目标平台为 STM32H750VBT6。以 STM32 系列处理器为核心搭建水声收发与测距单元，已有面向水下信标主动测距的实现可供参照\cite{ZhangMeiKaiJiYuSTM32ChuLiQiDeShuiXiaXinBiaoDeZhuDongCeJuSheJi2016}。正文应按实物原理图和固件确认换能器接口、模数/数模转换器（Analog-to-Digital / Digital-to-Analog Converter, ADC/DAC）或外部采集器件、时钟、功率放大和收发切换电路。当前材料未充分说明完整硬件链路，故本节仅保留已识别的主控与接收前端信息，其余模块型号和参数待实物资料补充。
 
 \subsection{甲板单元硬件设计}
 
@@ -43,25 +55,64 @@
   \item 向上位机输出设备编号、距离和状态信息。
 \end{enumerate}
 
-已有便携式甲板单元研究表明，采用 MCU 或 MCU+FPGA 结构可较好兼顾运算能力、接口扩展性和整机功耗\cite{zhangDesignImplementationPortable2018,CaoMingChengJiYuSTM32H7DeDuoGongNengBianXiShiJiaBanDanYuanYanJiuSheJi2021}。对于本文场景，若频点数量和实时性需求较高，可将波形生成和高速采样处理交由专用外设或协处理单元完成。此类资源划分属于本文的工程实现建议，具体硬件选型仍需依据目标处理器的算力、功耗和接口需求确定。
+已有便携式甲板单元研究表明，采用 MCU 或 MCU 与现场可编程门阵列（Field-Programmable Gate Array, FPGA）组合的结构可较好兼顾运算能力、接口扩展性和整机功耗\cite{zhangDesignImplementationPortable2018,CaoMingChengJiYuSTM32H7DeDuoGongNengBianXiShiJiaBanDanYuanYanJiuSheJi2021}；面向声学释放器的便携式指令收发机与通信模块设计也给出了类似的资源划分与接口组织方式\cite{DingShengLiBianXiShiShuiShengZhiLingShouFaJiDeSheJiYuShiXian2018,QiFuQiangShengXueShiFangQiTongXinMoKuaiDeYanJiuYuSheJi2014}。对于本文场景，若频点数量和实时性需求较高，可将波形生成和高速采样处理交由专用外设或协处理单元完成；在嵌入式跳频通信与双模水声通信实现中，以数字信号处理器（Digital Signal Processor, DSP）或 FPGA 承担波形生成与实时信号处理的方案已有工程实践\cite{NiuFuQiangJiYuDSPDeQianRuShiShuiShengTiaoPinTongXinJiShuYanJiu2009,TianHaoYuJiYuFPGADeShuangMoShuiShengTongXinXiTongSheJiYuShiXian}。此类资源划分属于本文的工程实现建议，具体硬件选型仍需依据目标处理器的算力、功耗和接口需求确定。
 
 \section{软件方案与算法实现}[Software Design and Algorithm Implementation]
 
 \subsection{软件架构}
 
-软件说明应依据实际固件组织。结合声学释放器任务流程，可按采集与外设驱动、信号检测与帧处理、通信协议、测距计算和设备控制等功能划分模块；水下机接收请求后完成检测、同步与解调，在帧校验通过时按控制逻辑处理并发送应答。甲板端负责请求发送、应答记录、测距计算和结果显示。当前未提供软件流程图、固件模块清单及任务调度配置，以上仅作为章节组织框架，定稿时需与实际代码核对。
+软件说明应依据实际固件组织。结合声学释放器任务流程，可按采集与外设驱动、信号检测与帧处理、通信协议、测距计算和设备控制等功能划分模块；水下机接收请求后完成检测、同步与解调，在帧校验通过时按控制逻辑处理并发送应答。甲板端负责请求发送、应答记录、测距计算和结果显示。
+
+软件以休眠唤醒与事件驱动的方式组织，其常驻流程如图~\ref{fig:chap05_sw_arch}所示。系统初始化完成后进入低占空比监听，由休眠检测电路判断是否出现唤醒信号；被唤醒后进入采样，采样数据经数据缓冲区 1、2 乒乓交替缓存，在任一块存满时切换读写缓冲区并启动同步信号检测。若在 $5\,\mathrm{min}$ 内未捕获同步信号，则不再进入解调，直接转为发送应答并重置定时器，避免在错误的时间基准上继续处理；捕获到同步信号后一方面得到帧起点估计，另一方面并行引出测距支链，随后执行通信信号解码，并按帧类型分派后续动作。
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[x=1cm,y=1cm]
+   \input{figures/release_sw_architecture.tex}
+  \end{tikzpicture}
+  \caption[声学释放器软件系统架构]{声学释放器软件系统架构}
+  \label{fig:chap05_sw_arch}
+\end{figure}
+
+图中主链为常驻流程，右侧支链为释放指令与测距两条处理分支。帧类型判决只按“释放指令—其他指令”的顺序串联进行，使释放类命令具有最高优先级：判定为释放指令时执行释放声学释放器并回收仪器，其余帧则按协议执行其他指令并发送应答。测距不单独占用一种帧类型，而是复用同步环节：帧检测阶段由同步头相关峰同时得到帧起点估计与测距时间戳，因此图中测距支链由“同步信号检测”直接引出，该支链先回送测距应答并记录时间戳，再执行测距解算。这一分派次序与第2章\S\ref{sec:chap02_frame}所述的字段组织相对应，释放类命令另需按\S\ref{sec:chap02_ec}的重复确认与软件互锁机制在协议层加强，以免单次偶发误码导致误动作。当前未提供固件模块清单及任务调度配置，故此处仅给出流程与判决次序，具体实现仍须与实际代码核对。
 
 \subsection{通信算法实现}
 
-通信实现按信号采集、跳频/符号时序控制、同步和 Notch 支路解调描述。对每个处理模块需报告输入数据格式、采样率、缓存长度、计算精度和输出判据。项目材料记载目标主控器为 STM32H750VBT6，并给出自适应 Notch 滤波的理论及 MATLAB 示例；但当前未附完整固件、采样率和实际运行记录，因此不预设算法已完成定点化、DMA 流水处理或满足实时性。相关实现细节应据代码、编译配置和实测时序补充。
+通信实现按信号采集、跳频/符号时序控制、同步和 Notch 支路解调描述。对每个处理模块需报告输入数据格式、采样率、缓存长度、计算精度和输出判据。项目材料记载目标主控器为 STM32H750VBT6，并给出自适应 Notch 滤波的理论及 MATLAB 示例，其滤波器组设计与性能分析方法可参照多通道自适应陷波滤波器组的既有工作\cite{FuJinDuoTongDaoZiGuaYingXianBoLuBoQiZuSheJiJiXingNengFenXi2007,ZhuFengYiZhongJiYuDuoTongDaoNotchLuBoQiDeTongXinFangFa2019}；但当前未附完整固件、采样率和实际运行记录，因此不预设算法已完成定点化、直接存储器访问（Direct Memory Access, DMA）流水处理或满足实时性。相关实现细节应据代码、编译配置和实测时序补充。
+
+遥控指令的解码流程如图~\ref{fig:chap05_cmd_decode}所示，它对应通信信号解码之后由同步结果出发、直到取出命令码的完整过程。同步完成后，帧起点与跳频图案相位已经确定，解码环节据 $\hat k_0$ 重构跳频图案与帧内时隙网格 $t_k$，并按第3章式~\eqref{eq:chap03_branch_freq}把各跳的 Notch 支路参考频率重配到 $f_h(k)+m\Delta f$；随后逐符号取各路包络输出，按 $P_{i,m}$ 取最大者判决 $M$ 进制符号，经 Gray 反映射恢复比特流。
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[x=1cm,y=1cm]
+   \input{figures/cmd_decode_flow.tex}
+  \end{tikzpicture}
+  \caption[遥控指令解码流程]{遥控指令解码流程}
+  \label{fig:chap05_cmd_decode}
+\end{figure}
+
+比特流按第2章\S\ref{sec:chap02_frame}的字段边界拆分后，先作 CRC 校验，再核对地址字段与本机编号，两者任一不通过都丢弃本帧并返回监听，不在错误内容上继续执行。校验与地址核对均通过后解析命令字段，取出命令码与参数字节；对释放类关键命令，还须累计到规定的重复确认次数才输出，未达次数则等待后续帧而不改变当前状态。这一“先校验、后核对、再判决”的次序把通信正确识别与执行安全控制分开处理，是\S\ref{sec:chap02_ec}所述差错控制策略在实现上的落点。
 
 \subsection{测距与控制流程实现}
 
 测距模块应记录请求发送和应答接收的时间标记，扣除经标定的水下处理延时，再执行首达径判定和声线距离反演。本文算法所需的已知几何约束必须与实现输入对应说明。控制模块则应依据实际协议说明地址检查、帧校验、命令确认及执行互锁；仅列出设计建议不能替代对实际固件行为的验证。
 
+测距解算流程如图~\ref{fig:chap05_ranging_solve}所示。与第4章的算法流程相比，本图立足甲板单元的实现角度，自时间戳记录起算，并突出两处实现相关环节：一是处理延时扣除，其输入既包括出厂标定的标称值 $\hat\tau_{\mathrm{proc}}$，也包括现场近距离自校得到的残差 $\delta\tau_{\mathrm{proc}}$（见第4章\S\ref{sec:chap04_rtt}），二者缺一即在图中沿失败出口返回，而不用未标定值继续换算；二是首达径判决，接收端不以最大相关峰直接作时间戳，而是按第4章\S\ref{sec:chap04_first_arrival}的门限准则判首选到达径并作抛物线插值细化。
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[x=1cm,y=1cm]
+   \input{figures/ranging_solve_flow.tex}
+  \end{tikzpicture}
+  \caption[测距解算流程]{测距解算流程}
+  \label{fig:chap05_ranging_solve}
+\end{figure}
+
+由单程时延 $\hat\tau_{\mathrm{prop}}$ 求距离的部分沿用第4章的声线反演，图中只保留对外可见的输入与输出：先按可解性判据检查 $\hat\tau_{\mathrm{prop}}$ 是否落在 $[T(\pi/2),\,T(\theta_c)]$ 内，越界即置“不可解”标志而不回退到常声速换算；落在区间内则二分迭代求初始掠射角，收敛后由 $\theta_0^{*}$ 计算水平距离并合成斜距 $R$。标定缺失与区间越界同为失败出口，二者都不输出距离，因此实现层不会把不满足假设的结果误当作有效测距输出。
+
 \subsection{参数配置}
 
-嵌入式实现中的主要参数配置如表~\ref{tab:embedded_params} 所示，通信参数依据第 3 章仿真结论确定，测距参数依据第 4 章仿真结论确定；若相应仿真尚未完成，应标注为待填写而不预设取值。
+嵌入式实现中的主要参数配置如表~\ref{tab:embedded_params} 所示。通信参数取自第 3 章表~\ref{tab:chap03_sim_params}的仿真设定，测距参数取自第 4 章的仿真条件；尚未标定或尚未由实测确定的量标注为待填写，不以仿真值冒充实测值。
 
 \begin{table}[htbp]
   \bicaption[tab:embedded_params]{}{嵌入式实现的参数配置}{Tab.}{Parameter configuration of embedded implementation}
@@ -70,11 +121,13 @@
     \toprule[1.5pt]
     参数 & 取值 & 说明 \\
     \midrule[1pt]
-    采样率 & 待填写 & 满足带通采样要求 \\
-    跳频点数 & 待填写 & 由仿真确定 \\
-    MFSK 进制数 & 待填写 & 由仿真确定 \\
-    跳频驻留时间 & 待填写 & 由仿真确定 \\
-    同步门限系数 & 待填写 & 按噪声功率自适应 \\
+    采样率 & $f_s=62.5\,\mathrm{kHz}$ & 与表~\ref{tab:chap03_sim_params}一致，满足带通采样 \\
+    MFSK 进制数 & $M=4$ & 每符号 2 bit，Gray 映射 \\
+    MFSK 子频点间隔 & $\Delta f=250\,\mathrm{Hz}$ & 取 $1/T_{\mathrm{on}}$，四路正交 \\
+    跳频点数 & $N_f=4$ & 驻留频点 9/10/11/12\,$\mathrm{kHz}$ \\
+    MFSK 符号周期 & $T_s=30\,\mathrm{ms}$ & 20\,ms 发声 $+$ 10\,ms 保护间隔 \\
+    跳频驻留时间 & $T_h=30\,\mathrm{ms}$ & 慢跳频，一跳一符号 \\
+    同步门限系数 & 待填写 & 按噪声功率自适应，须由平台实测标定 \\
     固定处理延时 & 待填写 & 实测标定值 \\
     \bottomrule[1.5pt]
   \end{tabular}
@@ -82,7 +135,7 @@
 
 \section{实验环境与测试方案}[Experimental Environment and Test Scheme]
 
-实验环境应据实际记录填写地点类型、收发距离、换能器布放方式、水深、声速/温盐深条件、噪声或干扰条件及设备版本。每种条件需记录试验次数和成功判据，以支持通信成功率、时延和测距误差统计。项目材料可确认已有 STM32H750VBT6 平台及 MATLAB 仿真工作，但本文所需完整实验配置及原始结果尚未提供；故不把未经核实的水池或外场测试写成已完成事实。
+实验环境应据实际记录填写地点类型、收发距离、换能器布放方式、水深、声速/温盐深条件、噪声或干扰条件及设备版本。每种条件需记录试验次数和成功判据，以支持通信成功率、时延和测距误差统计。释放器类设备的功能验证通常按“实验室—水池—近海/外场”逐级开展，并以规模化的场次统计设备成功率与释放可靠性\cite{halonenDevelopmentLargeScaleTesting2024,WuShuangShengXueShiFangQiKongZhiXiTongZaiShenHaiQianBiaoZhongDeYingYong2024}，本文的分级验证项目沿用这一口径。项目材料可确认已有 STM32H750VBT6 平台及 MATLAB 仿真工作，但本文所需完整实验配置及原始结果尚未提供；故不把未经核实的水池或外场测试写成已完成事实。
 
 功能验证可按以下项目组织，并逐项注明实际执行情况：
 \begin{enumerate}

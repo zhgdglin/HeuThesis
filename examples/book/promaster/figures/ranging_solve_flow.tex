@@ -1,0 +1,56 @@
+% 测距解算流程（由 body/chap05.tex 的 tikzpicture 以 \input 引入，单位 cm）
+%
+% 走线原则：
+%   1. 与第 4 章 figures/fast_ranging_flow.tex 的"反演算法"流程图相区分：本图立足甲板单元的
+%      实现角度，自时间戳记录起算，突出"延时扣除"与"首达径判决"两处实现相关的环节，反演部分
+%      只保留对外可见的输入与输出，不重复算法内部迭代步骤。
+%   2. 处理延时扣除失败（标定值缺失或自校残差超限）沿左侧虚线汇入"输出失败标志"，与时延越界
+%      的失败出口并列，使"不可解"不被静默回退为常声速结果。
+%   3. 反演未收敛沿右侧实线返回迭代节点，守卫条件为 $j<J_{\max}$，越限由输出的标志位置位体现。
+\tikzset{
+  rs term/.style={draw, rounded corners=2pt, rectangle, minimum width=9.60cm,
+    minimum height=0.72cm, inner sep=2pt, align=center, font=\small, line width=0.5pt},
+  rs blk/.style={draw, rectangle, minimum width=9.60cm, minimum height=0.72cm,
+    inner sep=2pt, align=center, font=\small, line width=0.5pt, fill=white},
+  rs dec/.style={draw, rectangle, rounded corners=4pt, minimum width=9.60cm,
+    minimum height=0.72cm, inner sep=2pt, align=center, font=\small,
+    line width=0.5pt, fill=black!5},
+  rs arr/.style={-latex, line width=0.5pt},
+  rs fail/.style={-latex, dashed, line width=0.45pt},
+  rs loop/.style={-latex, line width=0.45pt},
+  rs tag/.style={font=\small}
+}
+
+% ---------------- 主链 ----------------
+\node[rs term] (r-in)   at (0,0)     {输入：发射时刻 $t_1$、应答首达径时刻 $t_4$、\\标定值 $\hat\tau_{\mathrm{proc}}$ 与自校残差 $\delta\tau_{\mathrm{proc}}$};
+\node[rs dec]  (r-cal)  at (0,-1.34) {$\hat\tau_{\mathrm{proc}}$ 与 $\delta\tau_{\mathrm{proc}}$ 均已获得？};
+\node[rs blk]  (r-dt)   at (0,-2.68) {由 $\Delta t_{\mathrm{meas}}=t_4-t_1$ 扣除处理延时，\\按式~\eqref{eq:chap04_prop}得 $\hat\tau_{\mathrm{prop}}$};
+\node[rs blk]  (r-fa)   at (0,-4.02) {匹配滤波后按首达径门限判决，抛物线插值细化 $t_4$};
+\node[rs dec]  (r-jud)  at (0,-5.36) {$\hat\tau_{\mathrm{prop}}\in[T(\pi/2),\,T(\theta_c)]$？};
+\node[rs blk]  (r-bis)  at (0,-6.70) {按 $e(\theta_0^{(j)})$ 的符号更新区间，$\theta_0^{(j+1)}$ 取中值};
+\node[rs dec]  (r-cvg)  at (0,-8.04) {$\lvert T(\theta_0^{(j)})-\hat\tau_{\mathrm{prop}}\rvert<\varepsilon_t$ 或 $j>J_{\max}$？};
+\node[rs term] (r-out)  at (0,-9.38) {输出：$R$、$\theta_0^{*}$、残差 $e_{\min}$、迭代次数与失败标志};
+
+\foreach \a/\b in {r-in/r-cal,r-cal/r-dt,r-dt/r-fa,r-fa/r-jud,
+  r-jud/r-bis,r-bis/r-cvg,r-cvg/r-out}{%
+  \draw[rs arr] (\a) -- (\b);
+}
+
+% ---------------- 失败出口：左侧虚线总线 ----------------
+\draw[rs fail] (r-cal.west) -- (-6.00,-1.34) -- (-6.00,-10.60);
+\draw[rs fail] (r-jud.west) -- (-6.00,-5.36);
+\draw[rs fail] (-6.00,-10.60) -- (-5.40,-10.60);
+\node[rs term, minimum width=3.00cm, anchor=west] (r-fail) at (-5.40,-10.60) {标志置“不可解”};
+\fill (-6.00,-5.36) circle (0.9pt);
+\node[rs tag, anchor=north] at (-5.30,-1.42) {否};
+\node[rs tag, anchor=north] at (-5.30,-5.44) {否};
+
+% ---------------- 未收敛：右侧实线回路 ----------------
+\draw[rs loop] (r-cvg.east) -- (5.60,-8.04) -- (5.60,-6.70) -- (r-bis.east);
+\node[rs tag, anchor=west] at (5.70,-7.37) {$j<J_{\max}$};
+\node[rs tag, anchor=north] at (5.32,-8.16) {否};
+\node[rs tag, anchor=west] at (0.16,-6.06) {是};
+\node[rs tag, anchor=west] at (0.16,-8.78) {是};
+
+% ---------------- 失败出口说明 ----------------
+\node[rs tag, anchor=west] at (-2.30,-10.60) {标定或越界均不输出距离，不回退到常声速换算};

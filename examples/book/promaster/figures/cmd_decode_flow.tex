@@ -1,0 +1,56 @@
+% 遥控指令解码流程（由 body/chap05.tex 的 tikzpicture 以 \input 引入，单位 cm）
+%
+% 走线原则：
+%   1. 主链自上而下单列推进，十级覆盖“图案重构—支路配置—符号判决—字段拆分—校验—
+%      地址核对—命令解析—重复确认—输出”，与本文章节所述的接收处理顺序
+%      “重复LFM检测与定时—跳频同步字段确认—伪随机序列重构—MFSK符号解调—帧校验”一致。
+%   2. 任一校验失败一律沿左侧虚线总线汇入“丢弃本帧，返回监听”，不在错误的图案相位或
+%      错误内容上继续执行；重复确认不足则沿右侧回路等待后续帧，使“等待”与“丢弃”成为
+%      两条互不混淆的显式出口。
+%   3. 节点宽度与 figures/sync_flow_structure.tex、figures/fast_ranging_flow.tex 保持
+%      同一量级，使三章流程图的版式统一。
+\tikzset{
+  cmd blk/.style={draw, rectangle, minimum width=8.60cm, minimum height=0.70cm,
+    inner sep=2pt, align=center, font=\small, line width=0.5pt, fill=white},
+  cmd dec/.style={draw, rectangle, rounded corners=4pt, minimum width=8.60cm,
+    minimum height=0.70cm, inner sep=2pt, align=center, font=\small,
+    line width=0.5pt, fill=black!5},
+  cmd term/.style={draw, rounded corners=2pt, rectangle, minimum width=8.60cm,
+    minimum height=0.70cm, inner sep=2pt, align=center, font=\small, line width=0.5pt},
+  cmd arr/.style={-latex, line width=0.5pt},
+  cmd fail/.style={-latex, dashed, line width=0.45pt},
+  cmd loop/.style={-latex, line width=0.45pt},
+  cmd tag/.style={font=\small}
+}
+
+% ---------------- 主链 ----------------
+\node[cmd term] (c-in)   at (0,0)     {同步完成，进入指令解调};
+\node[cmd blk]  (c-pat)  at (0,-1.10) {由 $\hat k_0$ 重构跳频图案与帧内时隙网格 $t_k$};
+\node[cmd blk]  (c-ref)  at (0,-2.20) {按 $f_h(k)+m\Delta f$ 重配各跳 Notch 支路参考频率};
+\node[cmd blk]  (c-env)  at (0,-3.30) {逐符号取包络，按 $\arg\max_m P_{i,m}$ 判决 $M$ 进制符号};
+\node[cmd blk]  (c-map)  at (0,-4.40) {Gray 反映射恢复比特流，按字段边界拆分};
+\node[cmd dec]  (c-crc)  at (0,-5.50) {校验字段 CRC 通过？};
+\node[cmd dec]  (c-addr) at (0,-6.60) {地址字段与本机编号一致？};
+\node[cmd blk]  (c-prs)  at (0,-7.70) {解析命令字段，取出命令码与参数字节};
+\node[cmd dec]  (c-rep)  at (0,-8.80) {关键命令的重复确认次数已满足？};
+\node[cmd term] (c-out)  at (0,-9.90) {输出命令码与参数，交指令执行模块};
+
+\foreach \a/\b in {c-in/c-pat,c-pat/c-ref,c-ref/c-env,c-env/c-map,
+  c-map/c-crc,c-crc/c-addr,c-addr/c-prs,c-prs/c-rep,c-rep/c-out}{%
+  \draw[cmd arr] (\a) -- (\b);
+}
+
+% ---------------- 校验失败：左侧虚线总线 ----------------
+\draw[cmd fail] (c-crc.west)  -- (-5.70,-5.50) -- (-5.70,-10.95);
+\draw[cmd fail] (c-addr.west) -- (-5.70,-6.60);
+\draw[cmd fail] (-5.70,-10.95) -- (-4.95,-10.95);
+\node[cmd term, minimum width=2.90cm, anchor=west] (c-fail) at (-4.95,-10.95) {丢弃本帧，返回监听};
+\fill (-5.70,-6.60) circle (0.9pt);
+\node[cmd tag, anchor=north] at (-5.05,-5.56) {否};
+\node[cmd tag, anchor=north] at (-5.05,-6.66) {否};
+
+% ---------------- 重复确认不足：右侧回路等待后续帧 ----------------
+\draw[cmd loop] (c-rep.east) -- (4.90,-8.80) -- (4.90,-5.50) -- (c-crc.east);
+\node[cmd tag, anchor=west] at (5.00,-7.15) {等待后续帧};
+\node[cmd tag, anchor=north] at (4.62,-8.92) {否};
+\node[cmd tag, anchor=west] at (0.16,-9.53) {是};
