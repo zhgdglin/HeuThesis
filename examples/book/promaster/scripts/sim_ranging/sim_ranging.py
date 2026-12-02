@@ -59,13 +59,20 @@ FIGDIR = os.path.join(ROOT, "figures")
 
 # --------------------------------------------------------------------------
 # 声速剖面（典型取值，非实测）
+#
+# 工作水深按系统设计指标取 1000 m，接收端深度 950 m。Munk 剖面的声速极小值
+# 位于约 1300 m，落在作业深度之下，故 z_a 至 z_b 范围内声速随深度单调减小，
+# 声线朝上弯曲，无转向点，与第 2 章“声速剖面决定声线弯曲方向”的描述一致。
 # --------------------------------------------------------------------------
+# 本文采用的剖面简化点数。DM-EICPS 为贪心选点，距离偏差随 I_s 不严格单调，
+# I_s=20 恰落在细结构一侧的局部高点，故取处于稳定区的 I_s=30。
+IS_ADOPT = 30
 def profile_iso(z):
     return np.full_like(np.asarray(z, float), 1500.0)
 
 
 def profile_munk(z):
-    """Munk 深海剖面：声道轴 1300 m 处 1500 m/s。"""
+    """Munk 深海剖面：声道轴 1300 m 处 1500 m/s；1000 m 以浅声速单调减小。"""
     z = np.asarray(z, float)
     zeta = 2.0 * (z - 1300.0) / 1300.0
     return 1500.0 * (1.0 + 0.00737 * (zeta - 1.0 + np.exp(-zeta)))
@@ -90,10 +97,38 @@ def profile_measured(z):
     return profile_munk(z) + fine
 
 
+def profile_positive(z):
+    """正梯度剖面：声速随深度递增，声线持续朝上弯曲（无转向点）。"""
+    z = np.asarray(z, float)
+    return 1494.0 + 0.046 * (z - 10.0)
+
+
+def profile_negative(z):
+    """负梯度剖面：声速随深度递减，声线持续朝下弯曲（无转向点）。"""
+    z = np.asarray(z, float)
+    return 1541.0 - 0.031 * (z - 10.0)
+
+
+def profile_channel(z):
+    """深海声道（SOFAR）：声速极小值轴位于 400 m，轴两侧声速分别递减、递增；
+    声线越过声道轴后由下弯转为上弯，向轴面汇聚，形成声道约束。"""
+    z = np.asarray(z, float)
+    upper = 1530.0 - 0.1125 * z               # 10 m: 1528.9 → 400 m: 1485.0
+    lower = 1485.0 + 0.0200 * (z - 400.0)     # 400 m: 1485.0 → 950 m: 1496.0
+    return np.where(z <= 400.0, upper, lower)
+
+
 PROFILES = {
     "iso": ("常声速", profile_iso),
     "munk": ("典型深海", profile_munk),
     "thermo": ("强跃层", profile_thermocline),
+}
+
+# 三类典型剖面：用于声线轨迹与收敛性验证（X.4.1）
+TYPICAL_PROFILES = {
+    "pos": ("正梯度", profile_positive),
+    "neg": ("负梯度", profile_negative),
+    "chan": ("深海声道", profile_channel),
 }
 
 # --------------------------------------------------------------------------
@@ -168,14 +203,24 @@ def invert_range(tau, za, zb, d, s, **kw):
     return np.sqrt(H ** 2 + (zb - za) ** 2), theta, resid, hist
 
 
-def tau_of_range(R, za, zb, d, s, n=20000):
-    """给定真实斜距，反算对应的单程时延。
+def invert_horizontal(tau, za, zb, d, s, **kw):
+    """由单程时延反演水平距离（X.4 基线对比按水平距离口径）。
 
-    先在 H 上解出精确角度（H 同样关于 theta 单调），再前推得 T，
+    与 invert_range 共用同一套二分反演，只把输出由勾股合成斜距改为直接
+    取水平位移，使基线误差可直接在任务关心的水平距离上比较。
+    """
+    theta, resid, hist = bisect(tau, d, s, **kw)
+    H, _ = forward(theta, d, s)
+    return H, theta, resid, hist
+
+
+def tau_of_horizontal(H_target, za, zb, d, s):
+    """给定真实水平距离，反算对应的单程时延。
+
+    先在 H 上解出精确角度（H 关于 theta 单调递减），再前推得 T，
     避免在时延网格上插值引入的不一致（插值误差可达厘米量级，
     会掩盖剖面简化本身的毫米级偏差）。
     """
-    H_target = np.sqrt(R ** 2 - (zb - za) ** 2)
     tc, tu = theta_range(d, s)
     lo, hi = tc, tu
     for _ in range(80):
@@ -188,6 +233,11 @@ def tau_of_range(R, za, zb, d, s, n=20000):
     theta = 0.5 * (lo + hi)
     _, T = forward(theta, d, s)
     return float(T[0])
+
+
+def tau_of_range(R, za, zb, d, s):
+    """给定真实斜距，反算对应的单程时延（按几何关系折算为水平距离后求解）。"""
+    return tau_of_horizontal(np.sqrt(R ** 2 - (zb - za) ** 2), za, zb, d, s)
 
 
 def equivalent_speed(profile, za, zb, dz=0.5):
@@ -215,49 +265,59 @@ def dm_eicps(d, s, n_target):
     return d[idx], s[idx]
 
 
+# 剖面简化偏差的统一口径：在 0.1–1.0 km 水平距离上取 RMS，用于图 4.7(b)、
+# 表 4.2 与实时性折中图，三处引用同一组数值，避免口径不一致。
+SVP_PROBE_H = np.linspace(100.0, 1000.0, 18)
+
+
+def svp_bias_curve(is_list, z_top=10.0, z_bot=950.0, h_probe=SVP_PROBE_H):
+    """剖面简化引起的水平距离偏差 RMS 随特征点数 $I_s$ 的变化。
+
+    以原始全分层剖面在同一时延下的反演结果为基准逐点作差，再对探测距离取
+    均方根；这样得到的偏差只反映简化本身，不含声速模型失配的影响。
+    """
+    d, s = discretize(profile_measured, z_top, z_bot, 1.0)
+    tau = [tau_of_horizontal(Hp, z_top, z_bot, d, s) for Hp in h_probe]
+    ref = [invert_horizontal(t, z_top, z_bot, d, s)[0][0] for t in tau]
+    out = {}
+    for Is in np.atleast_1d(is_list):
+        dsi, ssi = dm_eicps(d, s, int(Is))
+        errs = [invert_horizontal(t, z_top, z_bot, dsi, ssi)[0][0] - r
+                for t, r in zip(tau, ref)]
+        out[float(Is)] = float(np.sqrt(np.mean(np.square(errs))))
+    return out
+
+
 # --------------------------------------------------------------------------
 # 图：声速剖面与简化折线
 # --------------------------------------------------------------------------
-def fig_svp(z_top=0.0, z_bot=3000.0, R=3000.0):
+def fig_svp(z_top=10.0, z_bot=950.0, H=800.0):
     """剖面简化的几何形态与距离偏差，合并为双栏图 (a)(b)。"""
     d, s = discretize(profile_measured, z_top, z_bot, 1.0)
-    ds, ss = dm_eicps(d, s, 20)
+    ds, ss = dm_eicps(d, s, IS_ADOPT)
     ds2, ss2 = dm_eicps(d, s, 60)
 
-    # (b) 距离偏差：在斜距上取 RMS，避免单一距离处细结构抵消造成的偶然零值
-    # 注意 R 必须大于深度差 |z_b - z_a|，否则 H 无实数解
-    R_lo = abs(z_bot - z_top) * 1.07
     is_list = np.array([6, 8, 10, 12, 16, 20, 30, 40, 60, 80, 120], float)
-    R_probe = np.linspace(R_lo, 5200.0, 18)
-    bias = []
-    for Is in is_list:
-        dsi, ssi = dm_eicps(d, s, int(Is))
-        errs = []
-        for R in R_probe:
-            tau = tau_of_range(R, z_top, z_bot, d, s)
-            ref = invert_range(tau, z_top, z_bot, d, s)[0][0]
-            est = invert_range(tau, z_top, z_bot, dsi, ssi)[0][0]
-            errs.append(est - ref)
-        bias.append(float(np.sqrt(np.mean(np.square(errs)))))
-    bias = np.array(bias)
+    curve = svp_bias_curve(is_list, z_top, z_bot)
+    bias = np.array([curve[float(k)] for k in is_list])
 
     fig, (ax, ax2) = plt.subplots(
         1, 2, figsize=(6.4, 3.9), gridspec_kw={"width_ratios": [1.0, 1.0]}
     )
 
-    ax.plot(s, d, "-", lw=0.8, color="0.62", label="原始（$I=3000$）")
+    ax.plot(s, d, "-", lw=0.8, color="0.62", label="原始（$I=940$）")
     ax.plot(ss2, ds2, "-", lw=1.1, color="#1f6f8b", label="简化（$I_s=60$）")
-    ax.plot(ss, ds, "o-", ms=1.8, lw=0.9, color="#c0392b", label="简化（$I_s=20$）")
+    ax.plot(ss, ds, "o-", ms=1.8, lw=0.9, color="#c0392b", label="简化（$I_s=%d$）" % IS_ADOPT)
     ax.invert_yaxis()
     ax.set_xlabel("声速 $s$ / (m·s$^{-1}$)")
     ax.set_ylabel("深度 $z$ / m")
     ax.grid(alpha=0.25, lw=0.4)
     ax.legend(loc="upper left", fontsize=6.5)
-    ax.set_xlim(1490, 1532)
+    ax.set_xlim(1495, 1545)
     ax.text(0.02, 0.02, "(a)", transform=ax.transAxes, fontsize=9, va="bottom")
 
     inset = ax.inset_axes([0.55, 0.42, 0.44, 0.30])
-    lo, hi = 1180.0, 1330.0
+    lo, hi = 150.0, 320.0
     m = (d >= lo) & (d <= hi)
     inset.plot(s[m], d[m], "-", lw=0.8, color="0.62")
     m2 = (ds2 >= lo) & (ds2 <= hi)
@@ -274,7 +334,7 @@ def fig_svp(z_top=0.0, z_bot=3000.0, R=3000.0):
     sci_axis(ax2, "x")
     sci_axis(ax2, "y")
     ax2.set_xlabel("简化特征点数 $I_s$")
-    ax2.set_ylabel("距离偏差 RMS / m")
+    ax2.set_ylabel("水平距离偏差 RMS / m")
     ax2.grid(alpha=0.25, lw=0.4, which="both")
     ax2.text(0.02, 0.92, "(b)", transform=ax2.transAxes, fontsize=9, va="top")
 
@@ -287,7 +347,7 @@ def fig_svp(z_top=0.0, z_bot=3000.0, R=3000.0):
 # --------------------------------------------------------------------------
 # 图：单调性验证
 # --------------------------------------------------------------------------
-def fig_monotone(za=10.0, zb=1510.0):
+def fig_monotone(za=10.0, zb=950.0):
     fig, axes = plt.subplots(1, 2, figsize=(6.2, 2.8))
     colors = {"iso": "0.55", "munk": "#c0392b", "thermo": "#1f6f8b"}
     styles = {"iso": "-", "munk": "-", "thermo": "--"}
@@ -301,8 +361,8 @@ def fig_monotone(za=10.0, zb=1510.0):
         axes[1].plot(np.degrees(th), H / 1e3, styles[key], color=colors[key], lw=1.1)
     axes[0].set_ylabel("单程传播时间 $T$ / ms")
     axes[1].set_ylabel("水平距离 $H$ / km")
-    axes[0].set_ylim(0, 8000)
-    axes[1].set_ylim(0, 12)
+    axes[0].set_ylim(0, 4000)
+    axes[1].set_ylim(0, 6)
     for ax in axes:
         ax.set_xlabel("初始掠射角 $\\theta_0$ / (°)")
         ax.set_xlim(0, 90)
@@ -316,7 +376,7 @@ def fig_monotone(za=10.0, zb=1510.0):
 # --------------------------------------------------------------------------
 # 图：二分收敛
 # --------------------------------------------------------------------------
-def fig_bisect(za=10.0, zb=1510.0, R=3000.0):
+def fig_bisect(za=10.0, zb=950.0, R=2000.0):
     d, s = discretize(profile_munk, za, zb, 1.0)
     tau = tau_of_range(R, za, zb, d, s)
     _, theta_opt, _, hist = invert_range(tau, za, zb, d, s)
@@ -336,12 +396,12 @@ def fig_bisect(za=10.0, zb=1510.0, R=3000.0):
 
 
 # --------------------------------------------------------------------------
-# 基线误差
+# 基线误差（水平距离口径，X.4.2）
 # --------------------------------------------------------------------------
 CONFIG = dict(
     za=10.0,
-    zb=1510.0,
-    R_list=np.arange(1600.0, 5001.0, 200.0),
+    zb=950.0,
+    H_list=np.arange(100.0, 2001.0, 100.0),   # 真实水平距离 0.1–2.0 km，覆盖至设计作用距离
     n_mc=400,
     sigma_t=20e-6,
     p_late=0.06,
@@ -349,32 +409,45 @@ CONFIG = dict(
 )
 
 
+def _to_horizontal(R_est, dz):
+    """把单一等效声速类模型给出的声程估计折算为水平距离。
+
+    常声速与等效声速模型输出的是声程 $c\\,\\tau$，要与本文方法的水平距离
+    输出同口径比较，须按勾股关系折算。当声程估计小于深度差时无实数解，
+    置为 NaN 并按“不可解”统计，不强行截断。
+    """
+    R_est = np.asarray(R_est, float)
+    radicand = R_est ** 2 - dz ** 2
+    return np.where(radicand > 0.0, np.sqrt(np.maximum(radicand, 0.0)), np.nan)
+
+
 def run_baselines(cfg=CONFIG):
     rng = np.random.default_rng(cfg["seed"])
     za, zb = cfg["za"], cfg["zb"]
+    dz = zb - za
     d_full, s_full = discretize(profile_munk, za, zb, 1.0)
-    d_simp, s_simp = dm_eicps(d_full, s_full, 20)
+    d_simp, s_simp = dm_eicps(d_full, s_full, IS_ADOPT)
     c_eq = equivalent_speed(profile_munk, za, zb)
     c0 = 1500.0
 
     res = {k: [] for k in ("B0", "B1", "B2", "B3")}
-    for R in cfg["R_list"]:
-        tau = tau_of_range(R, za, zb, d_full, s_full)
+    for H in cfg["H_list"]:
+        tau = tau_of_horizontal(H, za, zb, d_full, s_full)
         noise = rng.normal(0.0, cfg["sigma_t"], cfg["n_mc"])
         late = rng.random(cfg["n_mc"]) < cfg["p_late"]
         noise[late] += 3.0 * cfg["sigma_t"]      # 漏检首达径 → 时延偏大
         tau_m = tau + noise
 
-        res["B0"].append(c0 * tau_m)
-        res["B1"].append(c_eq * tau_m)
-        res["B2"].append(invert_range(tau_m, za, zb, d_simp, s_simp)[0])
-        res["B3"].append(invert_range(tau_m, za, zb, d_full, s_full)[0])
+        res["B0"].append(_to_horizontal(c0 * tau_m, dz))
+        res["B1"].append(_to_horizontal(c_eq * tau_m, dz))
+        res["B2"].append(invert_horizontal(tau_m, za, zb, d_simp, s_simp)[0])
+        res["B3"].append(invert_horizontal(tau_m, za, zb, d_full, s_full)[0])
 
     return {k: np.array(v) for k, v in res.items()}, c_eq
 
 
 def fig_baselines(res, cfg=CONFIG):
-    R_list = cfg["R_list"]
+    H_list = cfg["H_list"]
     spec = [
         ("B0", "B0 常声速模型", "0.5", "-"),
         ("B1", "B1 等效声速修正", "#1f6f8b", "--"),
@@ -383,28 +456,36 @@ def fig_baselines(res, cfg=CONFIG):
     ]
     fig, axes = plt.subplots(1, 2, figsize=(6.3, 2.8))
     for key, lab, col, ls in spec:
-        err = res[key] - R_list[:, None]
-        axes[0].plot(R_list / 1e3, np.sqrt((err ** 2).mean(axis=1)), ls, color=col, lw=1.1, label=lab)
-        axes[1].plot(R_list / 1e3, err.mean(axis=1), ls, color=col, lw=1.1)
-    axes[0].set_ylabel("距离 RMSE / m")
-    axes[1].set_ylabel("距离偏差 / m")
+        err = res[key] - H_list[:, None]
+        rmse = np.sqrt(np.nanmean(err ** 2, axis=1))
+        rel = 100.0 * np.sqrt(np.nanmean((err / H_list[:, None]) ** 2, axis=1))
+        axes[0].plot(H_list, rmse, ls, color=col, lw=1.1, label=lab)
+        axes[1].plot(H_list, rel, ls, color=col, lw=1.1)
+    axes[0].set_ylabel("水平距离 RMSE / m")
+    axes[1].set_ylabel("相对误差 / \\%")
     for ax in axes:
-        ax.set_xlabel("真实斜距 $R$ / km")
-        ax.grid(alpha=0.25, lw=0.4)
-    axes[0].set_ylim(bottom=0)
+        ax.set_xlabel("真实水平距离 $H$ / m")
+        ax.set_yscale("log")
+        sci_axis(ax, "y")
+        ax.grid(alpha=0.25, lw=0.4, which="both")
     axes[0].legend(fontsize=7, loc="upper left")
-    axes[1].axhline(0, lw=0.6, color="0.4")
     fig.tight_layout()
     fig.savefig(os.path.join(FIGDIR, "sim_baselines.pdf"))
     plt.close(fig)
 
     report = {}
     for key, *_ in spec:
-        err = res[key] - R_list[:, None]
+        err = res[key] - H_list[:, None]
+        per_pt = np.sqrt(np.nanmean(err ** 2, axis=1))
+        rel_pt = 100.0 * np.sqrt(np.nanmean((err / H_list[:, None]) ** 2, axis=1))
+        valid = ~np.isnan(err)
         report[key] = dict(
-            rmse=float(np.sqrt((err ** 2).mean())),
-            bias=float(err.mean()),
-            maxabs=float(np.abs(err).max()),
+            rmse=float(np.sqrt(np.nanmean(err ** 2))) if valid.any() else float("nan"),
+            rmse_max=float(np.nanmax(per_pt)) if np.isfinite(per_pt).any() else float("nan"),
+            rel_max=float(np.nanmax(rel_pt)) if np.isfinite(rel_pt).any() else float("nan"),
+            bias=float(np.nanmean(err)) if valid.any() else float("nan"),
+            maxabs=float(np.nanmax(np.abs(err))) if valid.any() else float("nan"),
+            unsolvable=int(np.count_nonzero(np.isnan(res[key]))),
         )
     return report
 
@@ -412,7 +493,7 @@ def fig_baselines(res, cfg=CONFIG):
 # --------------------------------------------------------------------------
 # 图：深度区间宽度
 # --------------------------------------------------------------------------
-def fig_depth_interval(za=10.0, zb=1510.0, R=3000.0, dz_step=1.0):
+def fig_depth_interval(za=10.0, zb=950.0, R=2000.0, dz_step=1.0):
     """深度不确定度引起的区间。对单应答器测距，时延固定时斜距 R 几乎不随
     z_b 变化（声线弧长近似守恒，几何与声线弯曲相互抵消），真正敏感的是水平
     距离 H，故两种区间同图给出。每次按新的 z_b 重新离散，因为 z_b 改变会同时
@@ -455,23 +536,11 @@ def fig_depth_interval(za=10.0, zb=1510.0, R=3000.0, dz_step=1.0):
 # --------------------------------------------------------------------------
 # 图：剖面简化的偏差与运算量
 # --------------------------------------------------------------------------
-def fig_svp_tradeoff(z_top=0.0, z_bot=3000.0, R=3000.0):
+def fig_svp_tradeoff(z_top=10.0, z_bot=950.0, H=800.0):
     """表 4.2 用的数据（与 fig_svp 的 (b) 栏同一口径）。"""
-    d, s = discretize(profile_measured, z_top, z_bot, 1.0)
-    R_lo = abs(z_bot - z_top) * 1.07
-    R_probe = np.linspace(R_lo, 5200.0, 18)
     is_list = np.array([6, 8, 10, 12, 16, 20, 30, 40, 60, 80, 120], float)
-    out = {}
-    for Is in is_list:
-        dsi, ssi = dm_eicps(d, s, int(Is))
-        errs = []
-        for Rr in R_probe:
-            tau = tau_of_range(Rr, z_top, z_bot, d, s)
-            ref = invert_range(tau, z_top, z_bot, d, s)[0][0]
-            est = invert_range(tau, z_top, z_bot, dsi, ssi)[0][0]
-            errs.append(est - ref)
-        out[float(Is)] = float(np.sqrt(np.mean(np.square(errs))))
-    return {k: round(v, 4) for k, v in out.items()}
+    curve = svp_bias_curve(is_list, z_top, z_bot)
+    return {k: round(v, 4) for k, v in curve.items()}
 
 
 def ray_path(theta0, d, s, n_per_layer=24):
@@ -502,12 +571,12 @@ def ray_path(theta0, d, s, n_per_layer=24):
     return out
 
 
-def fig_ray_paths(za=10.0, zb=1510.0, R=3000.0, depth=3000.0, dz=1.0):
+def fig_ray_paths(za=10.0, zb=950.0, R=2000.0, depth=1000.0, dz=1.0):
     """声线追踪：传播路径族、反演解路径，以及声线弯曲相对直线弦的偏离量。
 
     (a) 全水深视图。声源位于 z_a，声线按初始掠射角排开，海底按深度填充。
-    (b) 反演解路径与同深度差的直线弦对比。深海剖面的弯曲量很小
-        （5 km 处仅约 0.2 km），在全水深图上不可分辨，故单列此栏量化。
+    (b) 反演解路径与同深度差的直线弦对比。剖面弯曲量很小，在全水深图上
+        不可分辨，故单列此栏量化。
     """
     d_deep, s_deep = discretize(profile_munk, za, depth, dz)
     d, s = discretize(profile_munk, za, zb, dz)
@@ -528,14 +597,14 @@ def fig_ray_paths(za=10.0, zb=1510.0, R=3000.0, depth=3000.0, dz=1.0):
                 color=cmap(0.05 + 0.85 * k / (len(th_deg) - 1)), zorder=2)
 
     # 海底
-    ax.fill_between([-0.5, 15.0], depth, depth + 260, color="#d8b4a0",
+    ax.fill_between([-0.2, 6.2], depth, depth + 90, color="#d8b4a0",
                     alpha=0.85, lw=0, zorder=3)
-    ax.plot([-0.5, 15.0], [depth, depth], "-", lw=0.9, color="#8c5a45", zorder=4)
+    ax.plot([-0.2, 6.2], [depth, depth], "-", lw=0.9, color="#8c5a45", zorder=4)
 
-    # 反演解：以 3 km 斜距的解路径强调
+    # 反演解：以 2 km 斜距的解路径强调
     xs, zs = ray_path(theta_sol, d, s)[0]
     ax.plot(xs / 1e3, zs, "-", lw=1.7, color="#c0392b", zorder=5,
-            label="反演解（$R=3$ km）")
+            label="反演解（$R=2$ km）")
     ax.plot(0.0, za, "*", ms=12, color="#c0392b", zorder=6, label="声源 $z_a$")
     ax.plot(H_sol[0] / 1e3, zb, "o", ms=7, mfc="white", mew=1.4,
             color="#1f3864", zorder=6, label="接收器 $z_b$")
@@ -543,21 +612,21 @@ def fig_ray_paths(za=10.0, zb=1510.0, R=3000.0, depth=3000.0, dz=1.0):
     ax.set_xlabel("水平距离 $x$ / km")
     ax.set_ylabel("深度 $z$ / m")
     ax.invert_yaxis()
-    ax.set_xlim(-0.4, 14.6)
-    ax.set_ylim(depth + 330, za - 40)
+    ax.set_xlim(-0.2, 6.2)
+    ax.set_ylim(depth + 120, za - 20)
     ax.grid(alpha=0.22, lw=0.4)
     ax.legend(fontsize=7.0, loc="upper right", handlelength=1.6,
               borderpad=0.25, labelspacing=0.25, framealpha=0.92)
-    ax.text(13.9, depth - 70, "海底", ha="right", va="bottom", fontsize=7.4,
+    ax.text(5.95, depth - 22, "海底", ha="right", va="bottom", fontsize=7.4,
             color="#8c5a45")
-    ax.annotate("掠射角增大", xy=(3.2, 2250), xytext=(6.9, 2080), fontsize=7.6,
+    ax.annotate("掠射角增大", xy=(1.3, 760), xytext=(2.9, 700), fontsize=7.6,
                 color="0.25", arrowprops=dict(arrowstyle="->", lw=0.6, color="0.45"))
     ax.text(0.03, 0.05, "(a)", transform=ax.transAxes, fontsize=9, va="bottom")
 
     # ---- (b) 弯曲量：与直线弦的偏离 -------------------------------------
     ax = axes[1]
-    spec = [(1600.0, "#1f6f8b", "--"), (3000.0, "#c0392b", "-"),
-            (5000.0, "#d68910", "-.")]
+    spec = [(1000.0, "#1f6f8b", "--"), (1500.0, "#c0392b", "-"),
+            (2000.0, "#d68910", "-.")]
     max_dev = 0.0
     for Rk, col, ls in spec:
         tk = tau_of_range(Rk, za, zb, d, s)
@@ -576,14 +645,14 @@ def fig_ray_paths(za=10.0, zb=1510.0, R=3000.0, depth=3000.0, dz=1.0):
     ax.set_xlabel("相对直线弦的前伸量 $\\Delta x$ / m")
     ax.set_ylabel("深度 $z$ / m")
     ax.invert_yaxis()
-    ax.set_ylim(zb + 90, za - 40)
+    ax.set_ylim(zb + 40, za - 20)
     ax.grid(alpha=0.25, lw=0.4)
     ax.legend(fontsize=7.0, loc="lower right", handlelength=2.0,
               borderpad=0.25, labelspacing=0.3)
     ax.text(0.97, 0.95, "(b)", transform=ax.transAxes, fontsize=9,
             va="top", ha="right")
-    ax.annotate("声线比直线弦长\n（按弧线传播）", xy=(30, 560),
-                xytext=(110, 980), fontsize=7.0, color="0.3",
+    ax.annotate("声线比直线弦长\n（按弧线传播）", xy=(18, 330),
+                xytext=(70, 700), fontsize=7.0, color="0.3",
                 arrowprops=dict(arrowstyle="->", lw=0.55, color="0.5"))
 
     fig.tight_layout(w_pad=1.3)
@@ -591,6 +660,192 @@ def fig_ray_paths(za=10.0, zb=1510.0, R=3000.0, depth=3000.0, dz=1.0):
     plt.close(fig)
     return dict(theta_sol=float(np.degrees(theta_sol)), H_sol=float(H_sol[0]),
                 tau_sol=float(tau), max_dev=float(max_dev))
+
+
+# --------------------------------------------------------------------------
+# 典型剖面下的声线轨迹与收敛性验证（X.4.1）
+# --------------------------------------------------------------------------
+def fig_typical_profiles(za=10.0, zb=950.0, H=2000.0):
+    """正梯度、负梯度与深海声道三类典型剖面下的声速结构与声线弯曲。
+
+    三类剖面都由 Snell 定律决定弯曲方向，区别在于声速结构：正、负梯度剖面
+    在 z_a 至 z_b 内单调，声线持续单向弯曲；深海声道剖面的声速极小值轴落在
+    区间内，声线在轴两侧的弯曲方向相反，向轴面汇聚。
+    """
+    fig, axes = plt.subplots(1, 2, figsize=(6.8, 3.0),
+                             gridspec_kw={"width_ratios": [1.0, 1.0]})
+    colors = {"pos": "#c0392b", "neg": "#1f6f8b", "chan": "#d68910"}
+    report = {}
+
+    # (a) 三类剖面的声速结构
+    ax = axes[0]
+    for key, (label, prof) in TYPICAL_PROFILES.items():
+        d, s = discretize(prof, za, zb, 1.0)
+        ax.plot(s, d, "-", lw=1.2, color=colors[key], label=label)
+    ax.invert_yaxis()
+    ax.set_xlabel("声速 $s$ / (m·s$^{-1}$)")
+    ax.set_ylabel("深度 $z$ / m")
+    ax.grid(alpha=0.25, lw=0.4)
+    ax.legend(fontsize=7, loc="lower right")
+    ax.text(0.03, 0.05, "(a)", transform=ax.transAxes, fontsize=9, va="bottom")
+
+    # (b) 相对直线弦的前伸量：弯曲量的可视形态
+    ax = axes[1]
+    for key, (label, prof) in TYPICAL_PROFILES.items():
+        d, s = discretize(prof, za, zb, 1.0)
+        tau = tau_of_horizontal(H, za, zb, d, s)
+        theta_sol = float(bisect(tau, d, s)[0][0])
+        xs, zs = ray_path(theta_sol, d, s)[0]
+        chord = (zs - za) / (zb - za) * xs[-1]
+        dev = xs - chord
+        ax.plot(dev, zs, "-", lw=1.2, color=colors[key],
+                label="%s（$\\theta_0=%.1f^\\circ$）" % (label, np.degrees(theta_sol)))
+        imax = int(np.argmax(np.abs(dev)))
+        ax.plot(dev[imax], zs[imax], "o", ms=3.6, color=colors[key])
+        report[key] = dict(theta=float(np.degrees(theta_sol)), H=float(xs[-1]),
+                           dev_max=float(np.abs(dev).max()))
+    ax.axvline(0, lw=0.7, color="0.45")
+    ax.invert_yaxis()
+    ax.set_xlabel("相对直线弦的前伸量 $\\Delta x$ / m")
+    ax.set_ylabel("深度 $z$ / m")
+    ax.grid(alpha=0.25, lw=0.4)
+    ax.legend(fontsize=6.4, loc="lower right")
+    ax.text(0.97, 0.06, "(b)", transform=ax.transAxes, fontsize=9,
+            va="bottom", ha="right")
+
+    fig.tight_layout(w_pad=1.2)
+    fig.savefig(os.path.join(FIGDIR, "sim_typical_profiles.pdf"))
+    plt.close(fig)
+    return report
+
+
+def fig_convergence(za=10.0, zb=950.0, H=2000.0):
+    """三类典型剖面下的二分残差收敛过程（X.4.1）。
+
+    三类剖面的可解区间与时延灵敏度不同，故所需迭代次数略有差别，但都
+    落在对数级估计之内，说明二分搜索对剖面结构不敏感。
+    """
+    fig, axes = plt.subplots(1, 2, figsize=(6.4, 2.8))
+    report = {}
+    colors = {"pos": "#c0392b", "neg": "#1f6f8b", "chan": "#d68910"}
+    for key, (label, prof) in TYPICAL_PROFILES.items():
+        d, s = discretize(prof, za, zb, 1.0)
+        tau = tau_of_horizontal(H, za, zb, d, s)
+        _, theta_opt, _, hist = invert_range(tau, za, zb, d, s)
+        j = np.arange(1, len(hist) + 1)
+        axes[0].semilogy(j, hist * 1e6, "o-", ms=2.6, lw=1.0,
+                         color=colors[key], label=label)
+        tc, _ = theta_range(d, s)
+        eps_t = 1e-6
+        h = 1e-4
+        dT = (forward(theta_opt[0] + h, d, s)[1][0]
+              - forward(theta_opt[0] - h, d, s)[1][0]) / (2 * h)
+        n_angle = (np.pi / 2.0 - tc) / (eps_t / abs(dT))
+        report[key] = dict(j=int(len(hist)),
+                           theta=float(np.degrees(theta_opt[0])),
+                           dTdth=float(abs(dT)),
+                           n_angle=float(n_angle))
+    axes[0].set_xlabel("迭代次数 $j$")
+    axes[0].set_ylabel("时间残差 $|e|$ / μs")
+    sci_axis(axes[0], "y")
+    axes[0].grid(alpha=0.25, lw=0.4, which="both")
+    axes[0].legend(fontsize=7, loc="upper right")
+    axes[0].text(0.03, 0.05, "(a)", transform=axes[0].transAxes, fontsize=9,
+                 va="bottom")
+
+    keys = list(TYPICAL_PROFILES)
+    x = np.arange(len(keys))
+    jj = [report[k]["j"] for k in keys]
+    lg = [np.log2(report[k]["n_angle"]) for k in keys]
+    axes[1].bar(x - 0.19, jj, width=0.36, color="#c0392b", label="二分迭代次数")
+    axes[1].bar(x + 0.19, lg, width=0.36, color="#1f6f8b",
+                label="遍历网格所需 $\\log_2$ 次")
+    axes[1].set_xticks(x)
+    axes[1].set_xticklabels([TYPICAL_PROFILES[k][0] for k in keys], fontsize=7)
+    axes[1].set_ylabel("次数")
+    axes[1].set_ylim(0, max(lg) * 1.35)
+    axes[1].grid(alpha=0.25, lw=0.4, axis="y")
+    axes[1].legend(fontsize=6.6, loc="upper left")
+    axes[1].text(0.97, 0.94, "(b)", transform=axes[1].transAxes, fontsize=9,
+                 va="top", ha="right")
+    fig.tight_layout()
+    fig.savefig(os.path.join(FIGDIR, "sim_convergence.pdf"))
+    plt.close(fig)
+    return report
+
+
+# --------------------------------------------------------------------------
+# 甲板端单次解算实时性与算力折中（X.4.3）
+# --------------------------------------------------------------------------
+def run_realtime(za=10.0, zb=950.0, H=800.0, n_rep=40):
+    """测量甲板端单次解算的耗时与逐层运算量随剖面简化点数的变化。
+
+    耗时以本机 Python 实现为准，取多次重复的最小值，以尽量剔除解释器与
+    调度抖动；它只用于说明算法层面的量级关系与随 $I_s$ 的趋势，目标嵌入式
+    平台的绝对耗时须由第 5 章实测给出。逐层运算次数 $I_s\\cdot j$ 与平台
+    无关，可直接用于换算，故两者同图给出。
+    """
+    d_full, s_full = discretize(profile_measured, za, zb, 1.0)
+    Is_list = np.array([6, 8, 10, 12, 16, 20, 30, 40, 60, 80, 120, 940], float)
+    H_probe = np.linspace(100.0, 1000.0, 10)
+    tau_ref = [tau_of_horizontal(Hp, za, zb, d_full, s_full) for Hp in H_probe]
+    bias_curve = svp_bias_curve(Is_list, za, zb)
+
+    times, biases, ops = [], [], []
+    for Is in Is_list:
+        dsi, ssi = dm_eicps(d_full, s_full, int(Is))
+        best = np.inf
+        for _ in range(n_rep):
+            t0 = time.perf_counter()
+            n_j = []
+            for Hp, tau in zip(H_probe, tau_ref):
+                _, _, _, hist = invert_horizontal(np.array([tau]), za, zb, dsi, ssi)
+                n_j.append(len(hist))
+            best = min(best, time.perf_counter() - t0)
+        times.append(best / len(H_probe) * 1e3)          # ms/次
+        biases.append(bias_curve[float(Is)])
+        ops.append(float(Is) * float(np.mean(n_j)))
+    return dict(Is=Is_list, t_ms=np.array(times), bias=np.array(biases),
+                ops=np.array(ops), n_probe=len(H_probe))
+
+
+def fig_realtime(res):
+    """双纵轴折中图：随简化特征点数变化的距离偏差与逐层运算次数。
+
+    右侧不用 PC 实测耗时作图，因为该耗时以解释器开销为主、随 $I_s$ 近乎持平，
+    画出来会掩盖真正的规模关系；改用与平台无关的 $I_s\\cdot j$ 逐层运算次数，
+    PC 耗时只在正文中以量级说明。
+    """
+    Is = res["Is"]
+    fig, ax = plt.subplots(figsize=(5.4, 2.9))
+    ax.loglog(Is, np.maximum(res["bias"], 1e-3), "o-", ms=3.2, lw=1.1,
+              color="#c0392b", label="水平距离偏差 RMS")
+    ax.set_xlabel("简化特征点数 $I_s$")
+    ax.set_ylabel("距离偏差 RMS / m", color="#c0392b")
+    sci_axis(ax, "x")
+    sci_axis(ax, "y")
+    ax.grid(alpha=0.25, lw=0.4, which="both")
+    ax.tick_params(axis="y", labelcolor="#c0392b")
+    i20 = int(np.argmin(np.abs(Is - IS_ADOPT)))
+    ax.axvline(Is[i20], ls=":", lw=0.9, color="0.45")
+    ax.annotate("本文取 $I_s=%d$" % IS_ADOPT, xy=(Is[i20], max(res["bias"][i20], 1e-3)),
+                xytext=(0.40, 0.90), textcoords="axes fraction", fontsize=6.8,
+                color="0.3",
+                arrowprops=dict(arrowstyle="->", lw=0.6, color="0.5"))
+
+    ax2 = ax.twinx()
+    ax2.loglog(Is, res["ops"], "s--", ms=3.0, lw=1.0, color="#1f6f8b",
+               label="逐层运算次数 $I_s\\cdot j$")
+    ax2.set_ylabel("单次解算逐层运算次数", color="#1f6f8b")
+    sci_axis(ax2, "y")
+    ax2.tick_params(axis="y", labelcolor="#1f6f8b")
+
+    h1, l1 = ax.get_legend_handles_labels()
+    h2, l2 = ax2.get_legend_handles_labels()
+    ax.legend(h1 + h2, l1 + l2, fontsize=6.6, loc="lower left")
+    fig.tight_layout()
+    fig.savefig(os.path.join(FIGDIR, "sim_realtime.pdf"))
+    plt.close(fig)
 
 
 # --------------------------------------------------------------------------
@@ -602,9 +857,9 @@ DET = dict(
     bp=4e3,             # 调频带宽
     fp0=9e3,            # 起始频率
     taper=0.10,         # 两端 Tukey 型渐变占时宽的比例
-    delays=np.array([0.0, 2.2e-3, 5.0e-3]),   # 直达/海面反射/海底反射
+    delays=np.array([0.0, 6.1e-3, 32.5e-3]),   # 直达/海面反射/海底反射
     amps=np.array([1.00, 1.15, 0.45]),        # 未归一幅度
-    lead=20e-3, tail=20e-3,
+    lead=20e-3, tail=60e-3,
     pfa_frame=1e-2,     # 单帧允许的虚警概率
     guard=1.0e-3,       # 保护区间 Δ_b
     space=0.5e-3,       # 最小峰间隔 Δ_p
@@ -612,6 +867,10 @@ DET = dict(
     n_mc=400,
     seed=2024,
 )
+
+# 误差预算取用的工作信噪比：取误锁比例已归零的最低一档，使“检测误差”一项
+# 只反映正确锁定时的时延精度，而不混入误锁样本的巨量偏差。
+OP_ESN0 = 22.0
 
 
 def lfm_pulse(cfg=None):
@@ -700,16 +959,16 @@ def run_first_arrival(cfg=None):
     out = dict(esn0=[], fa_bias=[], fa_rms=[], fa_rms_all=[], pk_bias=[], pk_rms=[],
                miss=[], wrong=[], n_valid=[], gamma=gamma, n_cell=n_w)
     for es in cfg["esn0"]:
-        # e_fa/e_pk 只统计正确锁定（|e|<=400 μs）的样本；误锁比例在 (c) 中单列，
+        # e_fa 只统计正确锁定（|e|<=400 μs）的样本；误锁比例在 (c) 中单列，
         # 否则单个误锁样本会把 RMS 拉高一个量级，掩盖正确锁定时的精度。
+        # 最大峰判决不受该门限约束：它锁定的就是最强反射径，其偏差为结构性偏差，
+        # 若也按 400 μs 剔除，图(b)就看不到“最大峰始终偏大”这一事实。
         e_fa, e_pk, miss, wrong = [], [], 0, 0
         e_fa_all = []
         for _ in range(cfg["n_mc"]):
             r, ld = det_frame(es, ref, cfg, rng)
             a = np.abs(matched_filter(r, ref))
-            epk = (parabolic_peak(a, int(np.argmax(a))) - ld) / cfg["fs"] * 1e6
-            if abs(epk) <= 400.0:
-                e_pk.append(epk)
+            e_pk.append((parabolic_peak(a, int(np.argmax(a))) - ld) / cfg["fs"] * 1e6)
             p = first_arrival(a, gamma, cfg)
             if p is None:
                 miss += 1
@@ -746,7 +1005,7 @@ def fig_first_arrival(res, cfg=None):
     r, ld = det_frame(18.0, ref, cfg, rng)
     a = np.abs(matched_filter(r, ref))
 
-    lo, hi = max(0, ld - int(1.0e-3 * cfg["fs"])), min(a.size, ld + int(9.0e-3 * cfg["fs"]))
+    lo, hi = max(0, ld - int(1.0e-3 * cfg["fs"])), min(a.size, ld + int(39.0e-3 * cfg["fs"]))
     idx = np.arange(lo, hi)
     db = 20.0 * np.log10(np.maximum(a[idx], 1e-6))
     p_fa = first_arrival(a, res["gamma"], cfg)
@@ -813,14 +1072,14 @@ def fig_first_arrival(res, cfg=None):
 # --------------------------------------------------------------------------
 # 计算量与迭代次数
 # --------------------------------------------------------------------------
-def run_efficiency(za=10.0, zb=1510.0, R=3000.0, eps_list=None, Is_list=None):
+def run_efficiency(za=10.0, zb=950.0, R=2000.0, eps_list=None, Is_list=None):
     """二分迭代次数随容差的变化，以及两种搜索策略的运算次数模型。"""
     eps_list = np.array([1e-3, 1e-4, 1e-5, 1e-6, 1e-7]) if eps_list is None else eps_list
-    Is_list = np.array([6, 8, 10, 12, 16, 20, 30, 40, 60, 80, 120, 200, 400, 800, 1500],
+    Is_list = np.array([6, 8, 10, 12, 16, 20, 30, 40, 60, 80, 120, 200, 400, 800, 940],
                        float) if Is_list is None else Is_list
 
     d_full, s_full = discretize(profile_munk, za, zb, 1.0)
-    d_simp, s_simp = dm_eicps(d_full, s_full, 20)
+    d_simp, s_simp = dm_eicps(d_full, s_full, IS_ADOPT)
     tau = tau_of_range(R, za, zb, d_full, s_full)
 
     iters = []
@@ -872,7 +1131,7 @@ def fig_efficiency(res):
     ax.loglog(Is, res["ops_bisect"], "o-", ms=3, lw=1.0, color="#c0392b",
               label="简化剖面 + 二分（本文）")
     ax.axhline(res["ops_full_sweep"], ls=":", lw=0.9, color="0.45")
-    ax.annotate("全分层 + 遍历（$I=1500$）", xy=(8, res["ops_full_sweep"]),
+    ax.annotate("全分层 + 遍历（$I=940$）", xy=(8, res["ops_full_sweep"]),
                 xytext=(0.05, 0.88), textcoords="axes fraction", fontsize=6.2,
                 color="0.35", va="top",
                 arrowprops=dict(arrowstyle="-", lw=0.5, color="0.55"))
@@ -906,12 +1165,12 @@ def _depth_width(za, zb, R, dz, dz_step=1.0):
     return abs(vals_R[1] - vals_R[0]), abs(vals_H[1] - vals_H[0])
 
 
-def run_error_budget(za=10.0, zb=1510.0, R=3000.0, dz_b=10.0, det=None):
-    """在同一距离点上逐项打开误差源，给出各项独立贡献（R=3 km）。"""
+def run_error_budget(za=10.0, zb=950.0, R=2000.0, dz_b=10.0, det=None):
+    """在同一距离点上逐项打开误差源，给出各项独立贡献（R=2 km）。"""
     d_munk, s_munk = discretize(profile_munk, za, zb, 1.0)
     d_meas, s_meas = discretize(profile_measured, za, zb, 1.0)
     d_therm, s_therm = discretize(profile_thermocline, za, zb, 1.0)
-    d20, s20 = dm_eicps(d_munk, s_munk, 20)
+    d20, s20 = dm_eicps(d_munk, s_munk, IS_ADOPT)
     d6, s6 = dm_eicps(d_munk, s_munk, 6)
     tau = tau_of_range(R, za, zb, d_munk, s_munk)
 
@@ -920,9 +1179,9 @@ def run_error_budget(za=10.0, zb=1510.0, R=3000.0, dz_b=10.0, det=None):
         t = tau_of_range(R, za, zb, dt, st)
         return abs(float(invert_range(t, za, zb, d_munk, s_munk)[0][0]) - R)
 
-    # 检测误差：取误锁比例已降为零的最低信噪比（20 dB）处的 RMS 时延误差
+    # 检测误差：取误锁比例已归零的最低信噪比处的 RMS 时延误差
     det = run_first_arrival() if det is None else det
-    i_op = int(np.argmin(np.abs(np.array(det["esn0"]) - 20.0)))
+    i_op = int(np.argmin(np.abs(np.array(det["esn0"]) - OP_ESN0)))
     err_t = det["fa_rms_all"][i_op] * 1e-6
     err_det = abs(float(np.subtract(*invert_range(
         np.array([tau - err_t, tau + err_t]), za, zb, d20, s20)[0][::-1]))) / 2.0
@@ -931,7 +1190,7 @@ def run_error_budget(za=10.0, zb=1510.0, R=3000.0, dz_b=10.0, det=None):
     c0 = 1500.0
     items = [
         ("检测误差 @%.0f dB" % det["esn0"][i_op], err_det, "观测"),
-        ("简化 $I_s=20$（剖面自身）", abs(float(invert_range(tau, za, zb, d20, s20)[0][0]) - R), "剖面简化"),
+        ("简化 $I_s=%d$（剖面自身）" % IS_ADOPT, abs(float(invert_range(tau, za, zb, d20, s20)[0][0]) - R), "剖面简化"),
         ("剖面细结构失配", mismatch(d_meas, s_meas), "剖面失配"),
         ("简化 $I_s=6$（剖面自身）", abs(float(invert_range(tau, za, zb, d6, s6)[0][0]) - R), "剖面简化"),
         ("深度 $\\delta z_b=%.0f$ m（斜距）" % dz_b, wR, "深度"),
@@ -969,35 +1228,10 @@ def fig_error_budget(res):
     plt.close(fig)
 
 
-def fig_error_budget(res):
-    lab, val, kinds = res["labels"], np.array(res["values"]), res["kinds"]
-    palette = {"观测": "#1f6f8b", "剖面简化": "#c0392b",
-               "剖面失配": "#d68910", "深度": "#7d3c98", "模型失配": "0.40"}
-    fig, ax = plt.subplots(figsize=(5.2, 2.9))
-    y = np.arange(len(lab))
-    ax.barh(y, val, height=0.60, lw=0, color=[palette[k] for k in kinds], alpha=0.88)
-    ax.set_yticks(y)
-    ax.set_yticklabels(lab, fontsize=7)
-    ax.set_xscale("log")
-    ax.set_xlim(1e-2, 2e2)
-    ax.set_xlabel("距离误差贡献 / m")
-    sci_axis(ax, "x")
-    ax.grid(alpha=0.25, lw=0.4, axis="x", which="both")
-    ax.set_axisbelow(True)
-    for yi, v in zip(y, val):
-        ax.text(v * 1.18, yi, "%.3g" % v, va="center", fontsize=6.3)
-    handles = [plt.Rectangle((0, 0), 1, 1, lw=0, color=palette[k]) for k in palette]
-    ax.legend(handles, list(palette), fontsize=5.8, loc="lower right",
-              handlelength=1.0, borderpad=0.3, labelspacing=0.25)
-    fig.tight_layout()
-    fig.savefig(os.path.join(FIGDIR, "sim_error_budget.pdf"))
-    plt.close(fig)
-
-
 # --------------------------------------------------------------------------
 # R1 自检
 # --------------------------------------------------------------------------
-def check_r1(za=10.0, zb=1510.0, R=3000.0):
+def check_r1(za=10.0, zb=950.0, R=2000.0):
     d, s = discretize(profile_iso, za, zb, 1.0)
     tau = R / 1500.0
     R_est = invert_range(tau, za, zb, d, s)[0][0]
@@ -1008,40 +1242,58 @@ def main():
     os.makedirs(FIGDIR, exist_ok=True)
     t_all = time.perf_counter()
 
-    print("[1/9] R1 self-check")
+    print("[1/11] R1 self-check")
     R, R_est, err = check_r1()
     print("      R_true=%.3f  R_est=%.6f  |dR|=%.2e m" % (R, R_est, err))
 
-    print("[2/9] svp")
+    print("[2/11] svp")
     fig_svp()
 
-    print("[3/9] monotone")
+    print("[3/11] monotone")
     fig_monotone()
 
-    print("[4/9] bisect")
+    print("[4/11] bisect")
     n_iter, theta_opt = fig_bisect()
     print("      iterations = %d, theta* = %.3f deg" % (n_iter, theta_opt))
 
-    print("[5/9] baselines")
+    print("[5/11] typical profiles")
+    tp = fig_typical_profiles()
+    for k, v in tp.items():
+        print("      %-5s theta*=%.3f deg  H*=%.3f m  |dx|max=%.2f m"
+              % (k, v["theta"], v["H"], v["dev_max"]))
+
+    print("[6/11] convergence")
+    cv = fig_convergence()
+    for k, v in cv.items():
+        print("      %-5s j=%2d  theta*=%.3f deg  |dT/dtheta|=%.4f s/rad  n_angle=%.3e"
+              % (k, v["j"], v["theta"], v["dTdth"], v["n_angle"]))
+
+    print("[7/11] baselines (horizontal distance)")
     res, c_eq = run_baselines()
     print("      c_eq = %.3f m/s" % c_eq)
     report = fig_baselines(res)
     for k, v in report.items():
-        print("      %s  RMSE=%.3f  bias=%+.3f  max=%.3f m" %
-              (k, v["rmse"], v["bias"], v["maxabs"]))
+        print("      %s  RMSE=%.3f  RMSE_max=%.3f  rel_max=%.2f%%  bias=%+.3f  max=%.3f  unsolv=%d"
+              % (k, v["rmse"], v["rmse_max"], v["rel_max"], v["bias"],
+                 v["maxabs"], v["unsolvable"]))
 
-    print("[6/9] depth interval")
+    print("[8/11] realtime")
+    rt = run_realtime()
+    fig_realtime(rt)
+    for Is, t, b, o in zip(rt["Is"], rt["t_ms"], rt["bias"], rt["ops"]):
+        print("      Is=%5.0f  t=%.4f ms/次  bias=%.4f m  ops=%8.2e" % (Is, t, b, o))
+
+    print("[9/11] depth interval")
     print("      ", fig_depth_interval())
 
-    print("[7/9] svp tradeoff")
+    print("[10/11] svp tradeoff")
     print("      ", fig_svp_tradeoff())
 
-    print("[8/9] ray paths")
+    print("[11/11] ray paths / first arrival / efficiency / error budget")
     rp = fig_ray_paths()
     print("      theta*=%.3f deg  H*=%.2f m  max|dx|=%.1f m"
           % (rp["theta_sol"], rp["H_sol"], rp["max_dev"]))
 
-    print("[9/9] first arrival / efficiency / error budget")
     fa = run_first_arrival()
     fig_first_arrival(fa)
     print("      gamma=%.3f (N_cell=%d, Pfa_frame=%.0f%%)"
@@ -1057,8 +1309,8 @@ def main():
           % (ef["theta_star"], ef["dTdth"]))
     for e, j in zip(ef["eps_list"], ef["iters"]):
         print("      eps_t=%8.1f us -> j=%d" % (e * 1e6, j))
-    print("      ops @ Is=20: sweep=%.3e  bisect=%.3e  full-sweep=%.3e"
-          % (ef["Is_list"][5] * ef["n_angle"], ef["Is_list"][5] * ef["n_bisect"],
+    print("      ops @ Is=%d: sweep=%.3e  bisect=%.3e  full-sweep=%.3e"
+          % (IS_ADOPT, IS_ADOPT * ef["n_angle"], IS_ADOPT * ef["n_bisect"],
              ef["ops_full_sweep"]))
 
     eb = run_error_budget(det=fa)

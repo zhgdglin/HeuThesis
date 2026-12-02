@@ -5,48 +5,86 @@
 \chapter{绪论}[Introduction]
 \label{chap01}
 
-\section{课题背景与研究意义}[Background and Significance]
+\section{论文的背景及意义}[Background and Significance]
 
-声学释放器用于水下设备的布放、控制和回收，通常由水面甲板单元与水下机通过水声链路完成指令交互。对于潜标及海底观测设备，释放器需要在水下完成指令接收、状态响应和释放机构控制；甲板端获得的应答及距离信息，则可辅助作业人员判断设备状态和回收进程。因此，通信可靠性、测距可用性与嵌入式系统的长期工作能力共同构成释放器的关键工程需求\cite{ohDevelopmentReliableDeep2000,morrisSelectingAcousticRelease2017,halonenDevelopmentLargeScaleTesting2024}。
+海洋观测、资源勘探与海洋装备建设对水下长期值守设备的需求持续增长，潜标系统、海底观测网和水下通信组网等都需要向海底布放大量仪器。这些仪器造价较高，其记录的观测数据具有不可替代性，因而能否可靠回收直接决定观测任务能否闭环。声学释放器通过水声遥控指令完成工作状态查询与锚系解脱，是目前实现水下设备可控回收的主要手段\cite{morrisSelectingAcousticRelease2017,liuUnderwaterAcousticRelease2026}。20 世纪 60 年代起，深海锚系观测即依赖这一方式回收仪器；早期工作借助载人潜器核查锚系在海底的实际位置及释放失败原因，表明位置不确定与释放失效是当时的两类主要风险\cite{duinkerRecoveryDeepseaMoorings1994}。
 
-水声链路的传播损耗、多径、环境噪声和多普勒效应会影响信号检测与同步；声速随环境变化，还会使传播时延与几何距离之间的关系偏离常声速近似。与此同时，水下机受到功耗、处理器资源、模拟前端和换能器频带等硬件条件限制。因而，通信和测距算法的设计不能脱离具体设备条件：通信体制需在抗干扰能力、同步难度和实现复杂度之间折中，测距处理则需说明时延观测、声速模型及几何约束等输入条件\cite{kilfoyleStateArtUnderwater2000,liuProspectsProblemsWireless2008,freitagAnalysisChannelEffects2001,bergerStratificationEffectCompensation2008,sunRelationshipPropagationTime2019}。
+声学释放系统由水面甲板单元和水下释放器组成，二者通过换能器建立水声链路。水下机长期处于静默值守状态，收到甲板单元的遥控指令后完成指令校验与状态应答，并在收到释放指令后驱动机械机构解脱锚系；甲板端则依据应答信息和距离信息判断设备状态与回收进程\cite{joDevelopmentAcousticRelease2016,liuFHFSKRemoteControl2021}。因此，释放器的工程需求并不局限于机械执行：通信链路的可靠性与应答距离的可用性共同决定系统在长期布放条件下的回收成功率。在长期布放的水下观测系统中，回收环节一旦失效，前期观测数据与设备将无法回收，释放器的通信可靠性与测距精度因而直接决定系统的可用性\cite{liuUnderwaterAcousticRelease2026}。
 
-本文以声学释放器为应用背景，研究基于慢跳频多进制频移键控（Slow Frequency-Hopping M-ary Frequency-Shift Keying, SFH-MFSK）的水声通信算法和快速声线测距方法，并围绕软硬件平台开展仿真与功能验证。通信部分重点考察跳频方案、同步处理和基于并行自适应陷波（Notch）滤波器的非相干检测；测距部分以请求—应答往返时延为观测基础，结合声速剖面及已知几何约束求解距离，目标是避免将目标深度作为直接输入。本文的研究意义在于形成与释放器应用条件相衔接的算法描述和验证流程；具体性能优势需由后续仿真及实测数据支持。
+在通信体制方面，释放器链路具有指令短、速率低、静默时间长、可用频带受限的特点。跳频通信通过按序列切换载频获得频率分集，可在信噪比较低的条件下降低差错概率，并能够基于能量检测实现非相干解调，无需精确的载波与相位同步，对水声信道的多径与多普勒扩展具有较好的适应性\cite{freitagAnalysisChannelEffects2001,LiBoDuoYongHuShuiShengFHMFSKTongXinJiShuLiLunYuShiXianYanJiu2018}。这一特点使其适合释放器这类低速遥控链路；但接收通带受限、嵌入式处理资源有限，同步捕获的稳健性与解调运算量比峰值速率更为关键。水声信道中的传播损耗、多径、环境噪声和多普勒效应会影响信号检测与同步，通信与测距算法的设计因而不能脱离具体设备条件，需在信道适应性、计算复杂度和资源约束之间统筹\cite{kilfoyleStateArtUnderwater2000,liuProspectsProblemsWireless2008,vanWalreePropagationScatteringEffects2013}。
 
-\section{国内外研究现状}[Related Work]
+在测距方面，甲板单元获得的距离信息可用于释放器位置确认和回收作业判断。往返时延方法以请求—应答时延为观测量，无需水面端与水下端严格共享时钟，但距离估计仍须补偿设备处理延时并处理首达径检测问题。水声信道中的多普勒效应、多径扩展与噪声会影响时延估计精度；而声速随温度、盐度和深度变化，声线在分层介质中发生折射，传播时延与几何距离之间的关系偏离常声速近似，若仍按常声速换算将引入随作用距离累积的系统误差\cite{HuAnPingShuiShengCeJuJiShuYanJiu2014,bergerStratificationEffectCompensation2008,sunRelationshipPropagationTime2019}。可见，测时精度与声速误差是释放器测距需要解决的两个基本问题。
+
+本文以声学释放器为工程背景，研究基于慢跳频多进制频移键控（Slow Frequency-Hopping M-ary Frequency-Shift Keying, SFH-MFSK）的水声通信算法和快速声线测距方法，并围绕软硬件平台开展仿真与功能验证。通信部分重点考察跳频序列、前导同步与基于并行自适应陷波（Notch）滤波器的非相干检测；测距部分以请求—应答往返时延为观测，结合分层声线传播模型、处理延时补偿和首达径检测求解距离。设计场景采用 $1000\,\mathrm{m}$ 工作深度和 $2000\,\mathrm{m}$ 通信距离，并受 $9$--$13\,\mathrm{kHz}$ 接收通带及嵌入式处理资源约束；这些数值属于设计条件与仿真基线，不代表海试性能。单应答器条件下，单个往返时延观测不足以同时确定目标深度与声线初始角，故本文将目标深度作为带不确定度的近似已知输入，讨论给定深度条件下的距离反演及其误差边界，而非无约束的三维定位。
+
+\section{国内外发展及研究现状}[Related Work]
+
+本节按声学释放器研制、水声跳频通信与声线修正测距三条线索梳理国内外研究现状，并在每一部分末尾指出本文关注而尚未解决的问题。
 
 \subsection{声学释放器研制现状}
 
-声学释放器的技术发展涉及水声指令链路、状态反馈、耐压封装和机械释放机构等环节。相关研究和工程报告分别从设备研制、数字通信平台及同步定位等方面讨论了释放器系统设计\cite{QiuJianJunShengXueShiFangQiYanZhi2006,WangQiShengXueShiFangXiTongShuZiPingTaiSheJiJiZaiTongBuDingWeiXiTongZhongYingYong2009,DengChaoDuoGongNengShengXueShiFangQiRuanYingJianPingTaiSheJiYuShiXian2016}。已有工作说明，释放器不是单一通信算法，而是由甲板端、水下机、换能器和执行机构构成的应用系统；因此，算法选择需结合工作频段、接收前端、功耗和控制流程考量。具体设备指标应以可核验的产品资料或项目数据为依据，本文仅采用本项目材料中能够确认的参数。
+声学释放器通过水声指令触发锚系解脱，实现水下设备的回收，通常由甲板控制单元、水下机（含接收换能器与水声通信电路）和机械释放机构组成，其选型需要同时兼顾载荷能力、工作深度、供电方式和通信可靠性\cite{morrisSelectingAcousticRelease2017}。国外在该领域已形成系列化产品，比较有代表性的公司包括美国 Benthos、Edge Tech，英国 Sonardyne，法国 iXblue 和日本 NGK 等。以浅海应用为例，Sonardyne 公司浅海释放器的工作频段约为 $35$--$50\,\mathrm{kHz}$，工作深度与遥控距离均在 $500\,\mathrm{m}$ 量级，释放负载约 $125\,\mathrm{kg}$ 而整机重量不足 $2\,\mathrm{kg}$；iXblue 公司的 Oceano 系列采用不锈钢承压结构，通过模块化设计适应不同锚系条件，并按低频 FSK 遥控信号工作\cite{YiQinFengShengXueShiFangQiYingJianSheJiYuCeJuJiShuYanJiu2024}。Benthos 公司的 R500、867-A 等型号工作在 $7$--$15\,\mathrm{kHz}$ 的低频段，其中 R500 工作深度 $500\,\mathrm{m}$、遥控距离约 $2\,\mathrm{km}$，867-A 在 $300\,\mathrm{m}$ 深度下将遥控距离提升至 $5$--$10\,\mathrm{km}$，其衍生型号 SR-50 结合水声通信 Modem 还可回传仪器状态与观测数据\cite{LiuYaNanJiYuFHFSKDeShengXueShiFangQiSheJiYuKaiFa2021,YiQinFengShengXueShiFangQiYingJianSheJiYuCeJuJiShuYanJiu2024}。上述产品的遥控体制多采用 CW 单频脉冲或频移键控，算法简单、功耗低，在大信噪比条件下性能稳定，但在复杂信道中的抗干扰能力有限\cite{LiuYaNanJiYuFHFSKDeShengXueShiFangQiSheJiYuKaiFa2021}。面向被动声学监测的 TOSSIT 锚系则以低成本的轻量化释放方案替代传统缆系回收，说明释放环节的简化与降本同样是该领域的研究方向\cite{zitterbartTOSSITLowCost2022}。
 
-\subsection{跳频水声通信与非相干检测研究现状}
+国内研究覆盖释放器整机、数字平台、通信模块与执行机构等层次。较早的工作完成了声学释放器的总体研制，并发展出以数字信号处理器为核心的释放系统数字平台\cite{QiuJianJunShengXueShiFangQiYanZhi2006,WangQiShengXueShiFangXiTongShuZiPingTaiSheJiJiZaiTongBuDingWeiXiTongZhongYingYong2009}，随后多功能软硬件平台、指令解码方案及关键功能单元的设计陆续被提出\cite{DengChaoDuoGongNengShengXueShiFangQiRuanYingJianPingTaiSheJiYuShiXian2016,ZhengCuiEShengXueShiFangQiZhiLingJieMaFangAnSheJiYuShiXian2011,ZhangJiaShengXueShiFangQiGuanJianGongNengDanYuanSheJiYuShiXian2009}。在实现层面，直接数字频率合成、电磁触发与分体式直线超声电机分别被用于发射链路和释放执行机构\cite{JiaLiShuangZhiJieShuZiPinLuHeChengJiShuZaiShengXueShiFangQiZhongDeYingYong2009,PengZhanDianCiChuFaShiShengXueShiFangQiShuiXiaJiDeRuanYingJianYanFa2020,LiMengYongYuShengXueShiFangQiShiFangXiTongDeFenTiShiZhiXianChaoShengDianJiDeYanJiu}；深海高可靠应答释放器、浅海型水下单元与低功耗设计则进一步讨论了功耗、可靠性与结构之间的折中\cite{JiaLiShuangShenHaiGaoKeKaoShengXueYingDaShiFangQiSheJiYuShiXian2015,HuangDongYiZhongQianHaiXingShengXueYingDaShiFangQiShuiXiaDanYuanDeSheJiYuShiXian2022,WangShuoShuoDiGongHaoShengXueShiFangQiDeSheJiYuShiXian}。国家海洋技术中心、中国船舶重工集团第七一〇研究所和中国科学院声学研究所等机构也先后研制了适用于不同场景的释放器，早期产品的实测工作深度可达千米量级，国内释放器的国产化水平与整机可用性由此逐步提升\cite{LiuYaNanJiYuFHFSKDeShengXueShiFangQiSheJiYuKaiFa2021,YiQinFengShengXueShiFangQiYingJianSheJiYuCeJuJiShuYanJiu2024}。
 
-跳频通信通过按序列切换载频提供频率分集，其应用研究涉及跳频图案、同步捕获、帧结构及抗干扰设计\cite{ZhaoXiangWuTiaoPinTongXinTongBuJiShuFaZhanZongShu2018,SongDongPoTiaoPinXuLieSheJiYanJiuXianZhuangYuWeiLaiFaZhan2024,liuProspectsProblemsWireless2008}。针对水声遥控与释放器应用，已有工作讨论了跳频频移键控（Frequency-Hopping Frequency-Shift Keying, FH-FSK）通信理论与实现方案\cite{LiBoDuoYongHuShuiShengFHMFSKTongXinJiShuLiLunYuShiXianYanJiu2018,liuFHFSKRemoteControl2021}。另一方面，MFSK 的非相干检测不要求载波相位同步，但候选频点的能量区分仍会受到频偏、多径和噪声影响。多通道自适应陷波滤波器组也被用于多频点通信信号处理\cite{FuJinDuoTongDaoZiGuaYingXianBoLuBoQiZuSheJiJiXingNengFenXi2007,ZhuFengYiZhongJiYuDuoTongDaoNotchLuBoQiDeTongXinFangFa2019}。这些研究为本文的滤波器组方案提供方法背景；本文是否优于其他检测方法，仍需在一致的信道条件和指标下通过仿真与实验比较。
+近年来，基于 FH-FSK 的释放器设计与通信算法实现成为国内研究热点\cite{LiuYaNanJiYuFHFSKDeShengXueShiFangQiSheJiYuKaiFa2021,PanChenYuShenHaiShengXueShiFangQiTongXinSuanFaYanJiuYuXiTongShiXian2021}，机械释放单元的多域物理建模与试验为执行可靠性提供了量化依据\cite{ChenKaiYunShengXueShiFangQiJiJieShiFangDanYuanDuoYuWuLiJianMoYuShiYanYanJiu2024}，释放控制也已用于深海潜标的数据回收与设备管理\cite{WuShuangShengXueShiFangQiKongZhiXiTongZaiShenHaiQianBiaoZhongDeYingYong2024}。最新研究进一步将释放器综述与面向马里亚纳海沟的 HAR11000 设计并行讨论，说明极深海域的系统适配仍是该领域的重要议题\cite{liuUnderwaterAcousticRelease2026}。总体来看，现有研究已基本解决释放器的结构、供电与指令闭环问题，算法层面的讨论则相对薄弱。一方面，通信与测距多沿用通用水声调制解调器的参数和评价口径，较少针对释放器“短指令、长静默、低频带”的工作特点设计同步与解调流程；另一方面，性能结论高度依赖外场试验，缺少在明确硬件约束下可复现、可比较的算法评估。因此，释放器的算法性能仍须结合工作频带、硬件资源和具体作业条件评价。
 
-\subsection{水声测距与声线修正研究现状}
+国内外已形成多种型号与不同释放原理的声学释放器，图~\ref{fig:chap01_release_products} 给出若干代表性型号的实物。可见，面向锚系回收的应答释放器多采用圆柱形耐压壳体，壳体一端为接收换能器与端帽，另一端为释放钩或释放机构；在工程布放中，释放器一端与锚系相连、另一端与重力锚或浮力体连接，其解脱动作决定整套装置能否上浮回收。以美国国家科学基金会海洋观测计划（Ocean Observatories Initiative, OOI）使用的 EdgeTech 8242XS 为例，该型号按 $6000\,\mathrm{m}$ 耐压设计、释放负载 $5500\,\mathrm{kg}$，遥控指令频段约 $9.3$--$10.7\,\mathrm{kHz}$，壳体长约 $94.6\,\mathrm{cm}$、自重 $36\,\mathrm{kg}$，其尺度与自重均明显大于浅海型号，反映了深水大载荷释放器在结构上的基本特征\cite{edgeTech8242xsDatasheet2025}。
 
-传播时延是水声测距的重要观测量。往返时延方法可避免水面端与水下端严格共享时钟，但实际距离估计仍需补偿设备处理延时，并处理首达径检测、多径和声速变化带来的误差。已有研究讨论了水声测距、单信标定位及声速分层对传播时间的影响\cite{HuAnPingShuiShengCeJuJiShuYanJiu2014,YuYanTingDanXinBiaoShuiShengDingWeiJiShuYanJiuXianZhuangJiYingYongZhanWang2022,bergerStratificationEffectCompensation2008,sunRelationshipPropagationTime2019}。
+\begin{figure}[htbp]
+  \centering
+  \begin{minipage}[t]{0.48\linewidth}
+    \centering
+    \includegraphics[width=\linewidth,height=4.4cm,keepaspectratio]{figures/chap01fig/acoustic_release_edgetech_8242xs_frame.jpg}
+    \par\smallskip {\small (a) EdgeTech 8242XS 应答释放器}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.48\linewidth}
+    \centering
+    \includegraphics[width=\linewidth,height=4.4cm,keepaspectratio]{figures/chap01fig/acoustic_release_edgetech_8242xs_housing.jpg}
+    \par\smallskip {\small (b) 8242XS 耐压壳体与标牌}
+  \end{minipage}
 
-声线修正的物理依据是折射定律。在水平分层介质中，声线在各层界面处满足 Snell 定律，即量$\cos\theta(z)/c(z)$沿同一条声线守恒，其中$\theta$为声线与水平方向的夹角，见第 2 章式~\eqref{eq:snell}。守恒量的存在意味着两件事：其一，声速随深度变化时声线不再是直线，而是朝声速减小的方向弯曲；其二，声线沿途的传播速度处处不同，传播时间不能由几何距离除以单一声速得到。这两种偏离都随声速梯度增大而加剧，在深水或强跃层海域不能忽略，因而单靠常声速假设换算距离会引入随作用距离累积的系统误差。
+  \vspace{0.3em}
+  \begin{minipage}[t]{0.48\linewidth}
+    \centering
+    \includegraphics[width=\linewidth,height=4.4cm,keepaspectratio]{figures/chap01fig/acoustic_release_edgetech_8242xs_anchor.jpg}
+    \par\smallskip {\small (c) 8242XS 与重力锚的锚系连接}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.48\linewidth}
+    \centering
+    \includegraphics[width=\linewidth,height=4.4cm,keepaspectratio]{figures/chap01fig/acoustic_release_ixblue_oceano5000.jpg}
+    \par\smallskip {\small (d) iXblue（IXSEA）Oceano 5000 释放器}
+  \end{minipage}
+  \bicaption[fig:chap01_release_products]{典型型号声学释放器实物}{典型型号声学释放器实物。(a) 安装在浮力框架上的 EdgeTech 8242XS 应答释放器（美国国家科学基金会海洋观测计划（OOI）Station Papa 锚系，出厂标牌与序列号可见）；(b) 8242XS 局部，可见圆柱形耐压壳体、换能器端帽与出厂标牌；(c) 8242XS 经锁链与重力锚连接、由船侧下放的作业状态（OOI Pioneer 阵列）；(d) iXblue（IXSEA）Oceano 5000 释放器，不锈钢圆柱壳体下端为释放机构。图像来源：(a)--(c) 美国国家科学基金会海洋观测计划\cite{oceanObservatoriesInitiativeAcousticReleaseImages2026}（公开领域）；(d) 文献\cite{zhouNovelTsunamiMonitoring2024}（CC BY 4.0）。以上图像仅用于说明设备形态与释放原理，不代表本文所研制系统的性能。}{Fig.}{Photographs of representative acoustic release models. (a) EdgeTech 8242XS transponder releases mounted on a buoyancy frame (US NSF Ocean Observatories Initiative Station Papa mooring; factory labels and serial numbers are visible); (b) detail of an 8242XS showing the cylindrical pressure housing, transducer end cap and factory label; (c) an 8242XS connected to the gravity anchor by chain during over-the-side deployment (OOI Pioneer Array); (d) an iXblue (IXSEA) Oceano 5000 release with its release mechanism at the lower end of the stainless-steel housing. Sources: (a)--(c) US National Science Foundation Ocean Observatories Initiative (public domain); (d) \cite{zhouNovelTsunamiMonitoring2024} (CC BY 4.0).}
+\end{figure}
 
-工程上处理这种偏离有两条路线。一是等效声速近似，把整个剖面折算为一个常数声速，计算量最小，但把剖面起伏与环境差异压缩进单个参数，修正能力有限。二是分层声线追踪，把剖面离散为线性层后逐层积分求出水平距离与传播时间，物理上更接近真实路径；其代价是单次正演的运算量随层数线性增长，且反演还需额外的几何条件才能闭合。围绕第二条路线，Huang 等证明传播时间与水平传播距离关于初始掠射角单调，从而可用二分搜索代替逐角度遍历，并以较少的分段线性层简化剖面、以迭代方式修正深度与位置\cite{huangFastRaytracingbasedPrecise2024}。该方案的技术组成与适用范围在第 4 章结合本文的单应答器条件展开评述。
+\subsection{水声跳频技术研究现状}
 
-\section{论文主要研究内容}[Main Work]
+跳频通信通过按序列切换载频获得频率分集，其研究涉及跳频图案、同步捕获、帧结构与抗干扰设计\cite{ZhaoXiangWuTiaoPinTongXinTongBuJiShuFaZhanZongShu2018,SongDongPoTiaoPinXuLieSheJiYanJiuXianZhuangYuWeiLaiFaZhan2024}。基于频移键控的跳频系统收发结构相对简单，且可基于能量检测实现非相干解调，无需跟踪载波相位，因而是水声低速、高可靠遥控场合的常用手段；面向水声遥控的 FH-MFSK 研究已讨论相关理论与实现方法\cite{LiBoDuoYongHuShuiShengFHMFSKTongXinJiShuLiLunYuShiXianYanJiu2018,liuFHFSKRemoteControl2021}。国外研究曾用相同带宽、编码方案和载波频率比较 JANUS（FH-FSK）与直接序列扩频方案在实测信道中的表现，结果表明非相干跳频接收机结构简单且易于改进，配合卷积编码与软判决译码可获得良好性能\cite{freitagAnalysisChannelEffects2001}。多通道自适应 Notch 滤波器则为多频点非相干检测提供了可参考的接收结构\cite{FuJinDuoTongDaoZiGuaYingXianBoLuBoQiZuSheJiJiXingNengFenXi2007,ZhuFengYiZhongJiYuDuoTongDaoNotchLuBoQiDeTongXinFangFa2019}。
 
-本文围绕题目所述的 SFH-MFSK 水声通信与测距算法展开研究，并以声学释放器作为系统应用背景。全文技术路线为“系统条件分析—通信与测距算法设计—仿真评估—软硬件平台搭建与功能验证”，主要工作如下：
+近年的工程研究开始把调制、低功耗处理与平台运动特性纳入同一设计。2024 年一项湖上试验考察了非相干 MFSK 在不同季节声速剖面及多个接收深度下的传输表现；2025 年的水声滑翔机研究则将多载波频移键控（M-CFSK）与停等自动重传请求（Stop-and-Wait ARQ）集成至深水平台，并在南海试验中报告最远 5 km 的通信距离和 5 mW 待机功耗\cite{schmidtIncoherentMFSKVeryShallow2024,zouAcousticUnderwaterGliderModem2025}。这些结果分别来自浅水湖试验与特定滑翔机系统，不能直接作为本课题释放器链路的性能基线，但说明环境适配、低功耗唤醒和平台级海试验证已成为重要研究方向。面向低轨卫星物联网的长距离跳频（Long Range Frequency Hopping Spread Spectrum, LR-FHSS）体制通过序列设计与解调资源分配提升大规模接入能力，其思路对多用户或组网场景下的跳频参数配置具有一定参考价值\cite{maldonadoEnhancingLRFHSSScalability2025}。近年研究还从编码与接收结构两方面提升非相干 MFSK 的链路增益：Hadamard--Viterbi 联合软判决用于提高译码可靠性，卷积编码跳频图案与超排列 FSK 波形分别从编码与波形设计角度降低误码\cite{wuHadamardViterbiJoint2022,wolffConvolutionallyCodedHopping2019,lidstromSuperPermutationFSK2024}；针对移动浅海信道，多通道迭代接收利用跳频点间的相关性抑制多径与多普勒引起的符号间干扰\cite{sunIterativeMultichannelFHMFSK2020}。国内研究同样在序列构造、多用户扩展与移动平台适配上推进：宽间隔与差分跳频序列设计改善了抗干扰与抗跟踪能力，M 元循环移位与 MIMO 扩频方案则面向深海水声通信的提升速率需求\cite{FengJianLiYiLeiGaiJinDeSuiJiPingYiTiDaiFaGouZaoDeKuanJianGeTiaoPinXuLie2013,SongDongPoTiaoPinXuLieSheJiYanJiuXianZhuangYuWeiLaiFaZhan2024,JinPengChaiFenTiaoPinTongXinXiTongGuanJianJiShuJiXingNengYanJiu2023,ChengLinJiYuMYuanXunHuanYiWeiDeMIMOKuoPinShenHaiShuiShengTongXinFangFa2025}。
+
+上述工作分别针对速率、抗干扰或特定平台展开，其接收机多依赖较宽的频带与较强的处理资源。对于声学释放器而言，链路以短指令和低速率应答为主，接收通带受限，且长期处于静默监听状态，因此同步捕获的稳健性与解调器的计算量比峰值速率更为关键；如何在有限带宽和嵌入式资源下组织跳频同步与非相干检测，仍需结合释放器的工作流程专门设计。
+
+\subsection{声线修正技术研究现状}
+
+在海洋环境中，声速受温度、盐度和深度的影响而随深度分层变化，声波在分层介质中发生折射，声线轨迹不再是直线。声线弯曲使接收端与发射端之间的传播时间与几何距离偏离常声速关系，若仍按定值声速换算距离，将得到偏小的距离估计并引入随距离累积的系统误差，因此在测距与定位系统中需要开展声线修正\cite{HuAnPingShuiShengCeJuJiShuYanJiu2014,YuYanTingDanXinBiaoShuiShengDingWeiJiShuYanJiuXianZhuangJiYingYongZhanWang2022}。
+
+在分层介质中，声线在各层界面处满足 Snell 定律，即声线与水平方向夹角的余弦和该处声速之比 $\cos\theta(z)/\allowbreak c(z)$ 沿同一条声线守恒，其中 $\theta$ 为声线与水平方向的夹角，见第 2 章式~\eqref{eq:snell}。该守恒关系意味着声线沿传播方向的等效速度处处不同，传播时间不能由几何距离除以单一声速得到；分层声线模型、有效声速法和声线修正查表法因此被用于补偿这种偏差。国内研究较早针对长基线水声定位系统提出了声线修正方法，并通过湖试与海试数据验证了修正效果\cite{WangYanLiangGuoLongYiZhongGuaYongYuChangJiXianShuiShengDingWeiXiTongDeShengXianXiuZhengFangFa2002}；后续研究进一步讨论了走时与声速剖面、声源位置之间的关系，以及在缺少实测声速剖面条件下的自约束定位方法\cite{sunRelationshipPropagationTime2019,zhaoSelfconstraintUnderwaterPositioning2023,LongYingZhiShuiXiaShengXueDingWeiShengSuGaiZhengJiDingWeiSuanFaYanJiu2024}。国外研究则从分层效应补偿和精确测距两个方向推进，利用声速分层模型修正传播时延以提高测距精度\cite{bergerStratificationEffectCompensation2008}，并在时延估计环节引入多特征融合以提高到达时刻提取精度\cite{maTimeArrivalEstimation2023}。
+
+声线修正的实现需要反复计算声线轨迹，其计算代价与声速剖面的层数和迭代精度直接相关。已有研究利用分层声线模型修正传播时延，并借助传播时间关于初始角度的单调性，以二分搜索降低反演计算量\cite{huangFastRaytracingbasedPrecise2024}；2026 年的研究进一步提出传播时间加权的声速剖面自适应简化方法，以支持高精度声线追踪\cite{buTravelTimeWeightedSSPSimplification2026}。这些进展反映了研究对模型精度与计算代价平衡的持续关注。已有学者在释放器硬件平台上完成了测距功能的集成，并讨论了测时精度与声速修正对测距结果的影响\cite{YiQinFengShengXueShiFangQiYingJianSheJiYuCeJuJiShuYanJiu2024}。然而，深度与初始角能否同时反演取决于观测几何；单应答器条件下，单一往返时延不能独立确定二者。因此，本文将近似已知深度及其不确定度明确纳入测距模型，并据此限定结果的适用范围。
+
+综上，相关研究分别为释放器系统集成、跳频通信和分层声线测距提供了方法基础。本文关注的工程问题在于：如何在释放器的硬件约束下组织 SFH-MFSK 同步与非相干检测，以及如何在单应答器、深度近似已知的条件下实现可解释的往返时延反演。本文不将仿真结果等同于海试性能；平台实测与环境标定仍是性能结论成立所需的后续工作。
+
+\section{论文研究内容及结构}[Main Work and Organization]
+
+本文围绕 SFH-MFSK 水声通信与快速声线测距展开研究，技术路线按“通信算法设计与验证—测距算法设计与验证—释放器平台实现与综合验证”组织，主要工作如下：
 
 \begin{enumerate}
-  \item 分析水声信道特性及声学释放器的工作条件和硬件约束，说明所选通信体制与接收处理方案的设计依据。
-  \item 设计 SFH-MFSK 通信方案，说明跳频图案及快、慢跳频组织方式，研究同步方法和基于并行自适应 Notch 滤波器的非相干解调流程。
-  \item 建立往返时延测距模型，结合快速声线传播计算和已知几何约束，给出不将目标深度作为直接输入的距离估计步骤及适用条件。
-  \item 对通信与测距算法开展仿真，在不同信道条件下依据误码率、通信成功率、抗干扰性能及测距误差等指标进行评估。
-  \item 搭建声学释放器软硬件平台，将算法部署至目标嵌入式处理器，并通过功能测试和实测数据检查系统流程；在数据条件允许时，对照仿真与实测结果。
+  \item 结合声学释放器的工作流程，分析水声信道特性、系统设计条件及嵌入式硬件约束，为通信和测距方案确定适用范围。
+  \item 设计 SFH-MFSK 通信方案，研究跳频序列、重复线性调频（Linear Frequency Modulation, LFM）前导同步及并行自适应 Notch 滤波器非相干解调，并通过仿真考察误码率、同步和抗干扰表现。
+  \item 建立请求—应答往返时延测距模型，结合处理延时补偿、首达径检测和分层声线传播，以单调性和二分搜索进行距离反演，并分析可解条件及深度不确定度的影响。
+  \item 整理软硬件平台方案与现有实验材料，构建通信、测距及功耗等功能验证流程。第 5 章中用于预览的示例数据均明确标为非实测，系统性能仍须以实测记录验证。
 \end{enumerate}
 
-\section{论文结构安排}[Organization of the Thesis]
-
-全文共分为六章。第一章为绪论，介绍声学释放器应用背景、跳频通信及水声测距相关研究、本文研究内容和章节安排。第二章介绍水声信道特性、声学释放器工作条件与硬件约束、水声通信和测距的基本方法，通过比较水声扩频通信的典型体制说明选用跳频的依据，归纳帧结构、同步与差错控制等数字通信基础，并给出快速测距方法的选择依据。第三章专门研究 SFH-MFSK 水声通信算法，依次介绍通信系统模型、跳频图案、快慢跳频组织、同步方法和 Notch 滤波器非相干解调，并开展通信算法仿真，分析误码率、同步成功率、通信成功率和抗干扰性能。第四章专门研究水声测距算法，依次介绍往返时延测量、处理延时补偿、声速剖面和快速声线测距方法，并开展测距算法仿真，分析不同条件下的测距误差和计算性能。第五章介绍声学释放器软硬件平台搭建、算法嵌入式实现、参数配置和实验环境，分别完成通信功能和测距功能验证，并将实测结果与第 3 章和第 4 章的仿真结果进行对比。第六章总结全文工作，分析研究限制并展望后续工作。
-
-\section{本章小结}[Summary]
-
-本章明确了以声学释放器为应用背景、以 SFH-MFSK 通信和快速声线测距为算法主线的研究范围，并将软硬件平台搭建与功能验证纳入整体技术路线。
+全文共六章。第一章介绍研究背景、相关工作、研究内容与论文结构。第二章讨论声学释放器的工作条件、水声信道特性、通信体制及往返时延测距基础。第三章研究 SFH-MFSK 通信方案、同步与非相干解调，并进行仿真评估。第四章建立含深度约束的快速声线测距模型，分析反演可解性、误差来源与仿真结果。第五章介绍软硬件平台、算法实现方案及现有功能验证材料，并区分设计参数、仿真结果与待实测数据。第六章总结全文并讨论研究限制与后续工作。

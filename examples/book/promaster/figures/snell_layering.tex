@@ -1,55 +1,70 @@
-% 分层界面上的 Snell 定律与声线弯曲（由 body/chap02.tex 的 tikzpicture 以 \input 引入，单位 cm）
-%
-% 角度约定：
-%   本文的守恒关系写作 cosθ/c = const，θ 取声线与水平界面的夹角（掠射角），与第 4 章分层
-%   声线推导一致。故三处角弧一律画在声线与水平界面之间，而不画到法线上。若改用相对法线
-%   起算的入射角 φ = 90° − θ，由 cosθ = sinφ 即得经典形式 sinφ/c = const。
-%
-% 版式：
-%   左右两栏共用一套界面对齐方式，但各自独立成图：栏(a) 取 c_{i+1} < c_i，声线向法线靠拢；
-%   栏(b) 取 c_{i+1} > c_i，声线向界面靠拢。两栏分开画，避免四条射线在同一界面上交叉，
-%   也使两种情形的对比直接可读。栏距 7.30 cm，各栏界面向左右各展 2.60 cm。
-%
-% 标签放置：
-%   每处角度标签都落在"水平界面—射线"所夹楔形的角平分线上、角弧之外，不与射线或法线相交。
+% 声线弯曲与分层声速模型示意；角度均相对水平面定义。
 \tikzset{
-  snl iface/.style={line width=0.6pt},
-  snl normal/.style={dashed, line width=0.4pt},
-  snl ray/.style={line width=0.7pt},
-  snl arc/.style={line width=0.4pt},
+  snl axis/.style={->, line width=0.5pt},
+  snl iface/.style={gray!65, dashed, line width=0.45pt},
+  snl ray/.style={line width=0.8pt},
+  snl approx/.style={gray!65, dashed, line width=0.55pt},
+  snl guide/.style={gray!65, line width=0.4pt},
+  snl dimension/.style={<->, line width=0.45pt},
   snl tag/.style={font=\small}
 }
 
-% ================= 栏 (a)：c_{i+1} < c_i，声线向法线弯曲 =================
-\draw[snl iface] (-2.60,0) -- (2.60,0);
-\draw[snl normal] (0,2.75) -- (0,-3.45);
+% (a) Curved ray and the straight-line approximation.
+\draw[snl axis] (-0.15,0) -- (5.95,0) node[above right] {$r$};
+\draw[snl axis] (0,0) -- (0,-4.35) node[below] {$z$};
+\draw[fill=gray!35, line width=0.5pt] (-0.16,-0.08) rectangle (0.16,0.08);
+\node[snl tag, anchor=south west] at (0.2,0.12) {声学基阵};
 
-% 入射声线掠射角 44°，折射声线掠射角 68°
-\draw[snl ray] (-2.52,2.44) -- (0,0);
-\draw[snl ray] (0,0) -- (1.28,-3.16);
+\draw[snl ray]
+  (0.16,-0.10)
+  .. controls (1.05,-0.34) and (1.50,-0.92) ..
+  (2.05,-1.80)
+  .. controls (2.58,-2.65) and (3.15,-3.82) ..
+  (3.95,-4.02);
+\fill[gray!55] (3.95,-4.02) circle (0.09);
+\node[snl tag, anchor=west] at (4.08,-3.72) {真实位置};
 
-\draw[snl arc] (0,0) ++(136:1.00) arc[start angle=136, end angle=180, radius=1.00];
-\node[snl tag] at (-1.261,0.509) {$\theta_i$};
-\draw[snl arc] (0,0) ++(-68:0.92) arc[start angle=-68, end angle=0, radius=0.92];
-\node[snl tag] at (1.144,-0.772) {$\theta_{i+1}$};
+\draw[snl approx] (0.16,-0.10) -- (5.05,-3.18);
+\draw[fill=white, line width=0.65pt] (5.05,-3.18) circle (0.11);
+\node[snl tag, anchor=west] at (5.20,-3.18) {位置偏差};
+\node[snl tag, anchor=west] at (4.20,-2.05) {直线近似};
 
-\node[snl tag, anchor=east] at (-2.68,1.55) {$c_i$};
-\node[snl tag, anchor=east] at (-2.68,-1.55) {$c_{i+1}$};
-\node[snl tag, anchor=north] at (0,-3.68) {(a) $c_{i+1}<c_i$：向法线弯曲};
+\draw[snl dimension] (-0.38,-0.12) -- (-0.38,-4.00);
+\node[snl tag, anchor=east] at (-0.48,-2.05) {$\Delta z$};
+\draw[snl guide] (0.28,-0.18) ++(-18:0.62)
+  arc[start angle=-18, end angle=0, radius=0.62];
+\node[snl tag] at (0.91,-0.48) {$\theta_0$};
+\node[snl tag, anchor=west] at (2.42,-1.03) {声线轨迹};
+\draw[snl guide,->] (2.68,-1.12) -- (2.42,-1.62);
+\node[snl tag, anchor=north] at (2.75,-4.66) {(a) 声线弯曲与直线近似};
 
-% ================= 栏 (b)：c_{i+1} > c_i，声线向界面弯曲 =================
-\draw[snl iface] (4.70,0) -- (9.90,0);
-\draw[snl normal] (7.30,2.75) -- (7.30,-3.45);
+% (b) Layered sound-speed model and ray angles measured from the horizontal.
+\draw[snl axis] (8.00,0) -- (14.20,0) node[above right] {$y$};
+\draw[snl axis] (8.00,0) -- (8.00,-4.42) node[below] {$z$};
+\foreach \level in {-0.95,-2.05,-3.15,-4.25} {
+  \draw[snl iface] (8.00,\level) -- (14.15,\level);
+}
 
-% 入射声线掠射角 44°，折射声线掠射角 20°
-\draw[snl ray] (4.78,2.44) -- (7.30,0);
-\draw[snl ray] (7.30,0) -- (10.06,-1.00);
+\draw[snl ray]
+  (8.30,-0.05) -- (9.25,-0.95)
+  -- (9.92,-2.05)
+  -- (11.24,-3.15)
+  -- (12.20,-3.82);
 
-\draw[snl arc] (7.30,0) ++(136:1.00) arc[start angle=136, end angle=180, radius=1.00];
-\node[snl tag] at (6.039,0.509) {$\theta_i$};
-\draw[snl arc] (7.30,0) ++(-20:0.98) arc[start angle=-20, end angle=0, radius=0.98];
-\node[snl tag] at (8.698,-0.247) {$\theta_{i+1}$};
+\node[snl tag] at (13.35,-0.46) {$c_{i-1}$};
+\node[snl tag] at (13.35,-1.50) {$c_i$};
+\node[snl tag] at (13.35,-2.60) {$c_{i+1}$};
 
-\node[snl tag, anchor=east] at (4.62,1.55) {$c_i$};
-\node[snl tag, anchor=east] at (4.62,-1.55) {$c_{i+1}$};
-\node[snl tag, anchor=north] at (7.30,-3.68) {(b) $c_{i+1}>c_i$：向界面弯曲};
+\draw[snl guide] (8.77,-0.50) ++(-44:0.20)
+  arc[start angle=-44, end angle=0, radius=0.20];
+\draw[snl guide] (9.59,-1.50) ++(-59:0.20)
+  arc[start angle=-59, end angle=0, radius=0.20];
+\draw[snl guide] (10.58,-2.60) ++(-40:0.20)
+  arc[start angle=-40, end angle=0, radius=0.20];
+\node[snl tag, anchor=west] at (8.96,-0.43) {$\theta_{i-1}$};
+\node[snl tag, anchor=west] at (9.78,-1.42) {$\theta_i$};
+\node[snl tag, anchor=west] at (10.77,-2.52) {$\theta_{i+1}$};
+
+\draw[snl dimension] (11.98,-0.98) -- (11.98,-2.02);
+\node[snl tag, anchor=west] at (12.10,-1.50) {$\Delta z_i$};
+\node[snl tag, anchor=north] at (11.15,-4.66) {(b) 分层声速模型与折射角};

@@ -1,0 +1,56 @@
+% 往返测距时序（由 body/chap04.tex 的 tikzpicture 以 \input 引入，单位 cm）
+%
+% 两条泳道分别表示甲板单元与水下机。甲板于 t1 发射请求；水下机于 t2 检测到
+% 请求首达径，经固定处理延时 τ_proc 后于 t3 发射应答；甲板于 t4 检测到应答
+% 首达径。Δt_meas = t4 - t1，扣除 τ_proc 或单程净声传播时延 τ_prop，再交由
+% 声线反演解算斜距与水平距离。该图对应“甲板解算 + 水下同步应答”的端侧解耦。
+\tikzset{
+  rt lane/.style={line width=0.5pt},
+  rt ev/.style={circle, fill=black, inner sep=0pt, minimum size=2.4pt},
+  rt lab/.style={font=\small},
+  rt dim/.style={<->, line width=0.5pt},
+  rt arrow/.style={-latex, line width=0.7pt},
+  rt box/.style={draw, rectangle, rounded corners=2pt, inner sep=4pt,
+                 align=center, font=\small, fill=white, line width=0.5pt}
+}
+
+\def\yD{0}
+\def\yU{-2.6}
+
+% 泳道基线
+\draw[rt lane] (0,\yD) -- (11.6,\yD);
+\draw[rt lane] (0,\yU) -- (11.6,\yU);
+\node[rt lab, anchor=east] at (-0.2,\yD) {甲板单元};
+\node[rt lab, anchor=east] at (-0.2,\yU) {水下机};
+
+% 事件横坐标
+\def\xa{0.8}
+\def\xb{4.6}
+\def\xc{6.4}
+\def\xd{10.2}
+
+% 声学传播路径
+\draw[rt arrow] (\xa,\yD) -- node[rt lab, sloped, above] {$\tau_{\mathrm{up}}$} (\xb,\yU);
+\draw[rt arrow] (\xc,\yU) -- node[rt lab, sloped, above] {$\tau_{\mathrm{down}}$} (\xd,\yD);
+
+% 事件点
+\foreach \x/\y in {\xa/\yD,\xb/\yU,\xc/\yU,\xd/\yD}{%
+  \node[rt ev] at (\x,\y) {};
+}
+
+% 固定处理延时
+\draw[rt dim] (\xb,\yU-0.4) -- node[rt lab, below] {$\tau_{\mathrm{proc}}$} (\xc,\yU-0.4);
+
+% 往返观测窗
+\draw[rt dim] (\xa,\yD+0.55) -- node[rt lab, above] {$\Delta t_{\mathrm{meas}}=t_4-t_1$} (\xd,\yD+0.55);
+
+% 事件标注
+\node[rt lab, above] at (\xa,\yD) {$t_1$ 发射请求};
+\node[rt lab, above, anchor=east] at (\xb-0.1,\yU+0.15) {$t_2$ 检测首达径};
+\node[rt lab, above, anchor=west] at (\xc+0.1,\yU+0.15) {$t_3$ 发射应答};
+\node[rt lab, above] at (\xd,\yD) {$t_4$ 检测首达径};
+
+% 后续解算
+\node[rt box, anchor=north] (solve) at (\xd+0.4,-3.9)
+  {扣除 $\hat\tau_{\mathrm{proc}}$ 得 $\hat\tau_{\mathrm{prop}}$，\\再作声线反演求 $R$、$H$};
+\draw[rt arrow] (\xd,\yD) -- (\xd,-3.5);

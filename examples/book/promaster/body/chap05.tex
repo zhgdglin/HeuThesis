@@ -11,7 +11,7 @@
 \chapter{声学释放器的软硬件平台搭建与功能验证}[Hardware and Software Platform Development and Functional Verification of an Acoustic Release System]
 \label{chap05}
 
-本章依据本文思路介绍声学释放器软硬件平台搭建和功能验证。首先说明系统组成与硬件方案，再介绍软件模块和通信、测距算法的部署关系；随后给出参数配置、实验环境及测试方法。仿真与实测结果目前尚未提供，因此相关结果位置保留为待补内容，不将计划中的测试写作已完成结论。
+本章介绍声学释放器的软硬件平台搭建与功能验证。现有材料包括控制板与操作面板照片、室内水槽测试布置、设备下放记录，以及电源仪表在待机和发射状态下的单次显示读数。为预览结果表格，本章部分测试表暂列示例数据；这些数值均非实测结果，须在定稿前以原始记录替换。其余指标仍待补充，不作为已验证结论。
 
 \section{系统总体方案}[Overall Architecture]
 
@@ -40,9 +40,17 @@
 
 \subsection{水下机硬件设计}
 
-项目材料给出的接收链路包括 $9$--$13\,\mathrm{kHz}$ 四阶有源带通滤波器，以及总增益最高约 $84\,\mathrm{dB}$ 的前置放大链路，其中包含固定增益和由 MCU 控制的分档可变增益。接收前端采用“固定增益 + 可变增益 + 带通滤波”的分级结构，是声学释放器适应不同传播距离与动态范围要求的常见做法\cite{QiFuQiangShengXueShiFangQiTongXinMoKuaiDeYanJiuYuSheJi2014,YiQinFengShengXueShiFangQiYingJianSheJiYuCeJuJiShuYanJiu2024}，本文沿用该结构以兼顾近场强信号与远场弱信号。材料还给出 $12\,\mathrm{kHz}$ 附近的换能器接收灵敏度约为 $-177.2\,\mathrm{dB}$，发射声源级不低于约 $190\,\mathrm{dB}$ 的项目指标。上述单位基准、测量条件及其与最终硬件版本的对应关系应在定稿前依据原始规格书和测量记录复核；若无法核验，不将其作为精确链路预算输入。
+项目材料给出的接收链路包括 $9$--$13\,\mathrm{kHz}$ 四阶有源带通滤波器，以及总增益最高约 $84\,\mathrm{dB}$ 的前置放大链路，其中包含固定增益和由 MCU 控制的分档可变增益。接收前端采用“固定增益 + 可变增益 + 带通滤波”的分级结构，是声学释放器适应不同传播距离与动态范围要求的常见做法\cite{QiFuQiangShengXueShiFangQiTongXinMoKuaiDeYanJiuYuSheJi2014,YiQinFengShengXueShiFangQiYingJianSheJiYuCeJuJiShuYanJiu2024}，本文沿用该结构以兼顾近场强信号与远场弱信号。材料还给出 $12\,\mathrm{kHz}$ 附近的换能器接收灵敏度约为 $-177.2\,\mathrm{dB}$，发射声源级不低于约 $190\,\mathrm{dB}$ 的项目指标。这些数值的单位基准、测量条件及其与最终硬件版本的对应关系，应依据原始规格书和测量记录复核。
 
-项目技术材料还记载算法移植目标平台为 STM32H750VBT6。以 STM32 系列处理器为核心搭建水声收发与测距单元，已有面向水下信标主动测距的实现可供参照\cite{ZhangMeiKaiJiYuSTM32ChuLiQiDeShuiXiaXinBiaoDeZhuDongCeJuSheJi2016}。正文应按实物原理图和固件确认换能器接口、模数/数模转换器（Analog-to-Digital / Digital-to-Analog Converter, ADC/DAC）或外部采集器件、时钟、功率放大和收发切换电路。当前材料未充分说明完整硬件链路，故本节仅保留已识别的主控与接收前端信息，其余模块型号和参数待实物资料补充。
+项目技术材料还记载算法移植目标平台为 STM32H750VBT6。以 STM32 系列处理器为核心搭建水声收发与测距单元，已有面向水下信标主动测距的实现可供参照\cite{ZhangMeiKaiJiYuSTM32ChuLiQiDeShuiXiaXinBiaoDeZhuDongCeJuSheJi2016}。换能器接口、模数/数模转换器（Analog-to-Digital / Digital-to-Analog Converter, ADC/DAC）或外部采集器件、时钟、功率放大和收发切换电路，应依据实物原理图和固件确认；本节保留已识别的主控与接收前端信息，其余模块型号与参数以实物资料为准。
+
+图~\ref{fig:chap05_board_photo}展示了控制板及其接口标注，可辨识供电端、STM32H7 系列主控、SWD 烧录接口、串口接口和换能器输入/输出端。该照片用于说明实物布局，不能替代原理图或器件规格；与最终装机版本对应的硬件型号仍需由版本记录核实。
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.98\linewidth]{figures/chap05fig/图片2.jpg}
+  \bicaption[fig:chap05_board_photo]{}{控制板实物与接口标注}{Fig.}{Controller board and annotated interfaces}
+\end{figure}
 
 \subsection{甲板单元硬件设计}
 
@@ -55,7 +63,15 @@
   \item 向上位机输出设备编号、距离和状态信息。
 \end{enumerate}
 
-已有便携式甲板单元研究表明，采用 MCU 或 MCU 与现场可编程门阵列（Field-Programmable Gate Array, FPGA）组合的结构可较好兼顾运算能力、接口扩展性和整机功耗\cite{zhangDesignImplementationPortable2018,CaoMingChengJiYuSTM32H7DeDuoGongNengBianXiShiJiaBanDanYuanYanJiuSheJi2021}；面向声学释放器的便携式指令收发机与通信模块设计也给出了类似的资源划分与接口组织方式\cite{DingShengLiBianXiShiShuiShengZhiLingShouFaJiDeSheJiYuShiXian2018,QiFuQiangShengXueShiFangQiTongXinMoKuaiDeYanJiuYuSheJi2014}。对于本文场景，若频点数量和实时性需求较高，可将波形生成和高速采样处理交由专用外设或协处理单元完成；在嵌入式跳频通信与双模水声通信实现中，以数字信号处理器（Digital Signal Processor, DSP）或 FPGA 承担波形生成与实时信号处理的方案已有工程实践\cite{NiuFuQiangJiYuDSPDeQianRuShiShuiShengTiaoPinTongXinJiShuYanJiu2009,TianHaoYuJiYuFPGADeShuangMoShuiShengTongXinXiTongSheJiYuShiXian}。此类资源划分属于本文的工程实现建议，具体硬件选型仍需依据目标处理器的算力、功耗和接口需求确定。
+已有便携式甲板单元研究表明，采用 MCU 或 MCU 与现场可编程门阵列（Field-Programmable Gate Array, FPGA）组合的结构可较好兼顾运算能力、接口扩展性和整机功耗\cite{zhangDesignImplementationPortable2018,CaoMingChengJiYuSTM32H7DeDuoGongNengBianXiShiJiaBanDanYuanYanJiuSheJi2021}；面向声学释放器的便携式指令收发机与通信模块设计也给出了类似的资源划分与接口组织方式\cite{DingShengLiBianXiShiShuiShengZhiLingShouFaJiDeSheJiYuShiXian2018,QiFuQiangShengXueShiFangQiTongXinMoKuaiDeYanJiuYuSheJi2014}。对于本文场景，若频点数量和实时性需求较高，可将波形生成和高速采样处理交由专用外设或协处理单元完成；在嵌入式跳频通信与双模水声通信实现中，以数字信号处理器（Digital Signal Processor, DSP）或 FPGA 承担波形生成与实时信号处理的方案已有工程实践\cite{NiuFuQiangJiYuDSPDeQianRuShiShuiShengTiaoPinTongXinJiShuYanJiu2009,TianHaoYuJiYuFPGADeShuangMoShuiShengTongXinXiTongSheJiYuShiXian}。此类资源划分属于本文的工程实现建议，具体硬件选型仍应依据目标处理器的算力、功耗和接口需求确定。
+
+甲板单元的操作面板实物如图~\ref{fig:chap05_deck_photo}所示，面板集成显示屏、按键和外部接口。照片可用于说明人机交互部件的布局，但不能单独证明指令收发或测距功能已通过测试。
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.68\linewidth]{figures/chap05fig/IMG_3795.jpeg}
+  \bicaption[fig:chap05_deck_photo]{}{甲板单元操作面板}{Fig.}{Deck-unit control panel}
+\end{figure}
 
 \section{软件方案与算法实现}[Software Design and Algorithm Implementation]
 
@@ -65,7 +81,8 @@
 
 软件以休眠唤醒与事件驱动的方式组织，其常驻流程如图~\ref{fig:chap05_sw_arch}所示。系统初始化完成后进入低占空比监听，由休眠检测电路判断是否出现唤醒信号；被唤醒后进入采样，采样数据经数据缓冲区 1、2 乒乓交替缓存，在任一块存满时切换读写缓冲区并启动同步信号检测。若在 $5\,\mathrm{min}$ 内未捕获同步信号，则不再进入解调，直接转为发送应答并重置定时器，避免在错误的时间基准上继续处理；捕获到同步信号后一方面得到帧起点估计，另一方面并行引出测距支链，随后执行通信信号解码，并按帧类型分派后续动作。
 
-\begin{figure}[htbp]
+\clearpage
+\begin{figure}[!ht]
   \centering
   \begin{tikzpicture}[x=1cm,y=1cm]
    \input{figures/release_sw_architecture.tex}
@@ -74,11 +91,11 @@
   \label{fig:chap05_sw_arch}
 \end{figure}
 
-图中主链为常驻流程，右侧支链为释放指令与测距两条处理分支。帧类型判决只按“释放指令—其他指令”的顺序串联进行，使释放类命令具有最高优先级：判定为释放指令时执行释放声学释放器并回收仪器，其余帧则按协议执行其他指令并发送应答。测距不单独占用一种帧类型，而是复用同步环节：帧检测阶段由同步头相关峰同时得到帧起点估计与测距时间戳，因此图中测距支链由“同步信号检测”直接引出，该支链先回送测距应答并记录时间戳，再执行测距解算。这一分派次序与第2章\S\ref{sec:chap02_frame}所述的字段组织相对应，释放类命令另需按\S\ref{sec:chap02_ec}的重复确认与软件互锁机制在协议层加强，以免单次偶发误码导致误动作。当前未提供固件模块清单及任务调度配置，故此处仅给出流程与判决次序，具体实现仍须与实际代码核对。
+图中主链为常驻流程，右侧支链为释放指令与测距两条处理分支。帧类型判决只按“释放指令—其他指令”的顺序串联进行，使释放类命令具有最高优先级：判定为释放指令时执行释放声学释放器并回收仪器，其余帧则按协议执行其他指令并发送应答。测距不单独占用一种帧类型，而是复用同步环节：帧检测阶段由同步头相关峰同时得到帧起点估计与测距时间戳，因此图中测距支链由“同步信号检测”直接引出，该支链先回送测距应答并记录时间戳，再执行测距解算。这一分派次序与第2章\S\ref{sec:chap02_frame}所述的字段组织相对应，释放类命令另需按\S\ref{sec:chap02_ec}的重复确认与软件互锁机制在协议层加强，以免单次偶发误码导致误动作。
 
 \subsection{通信算法实现}
 
-通信实现按信号采集、跳频/符号时序控制、同步和 Notch 支路解调描述。对每个处理模块需报告输入数据格式、采样率、缓存长度、计算精度和输出判据。项目材料记载目标主控器为 STM32H750VBT6，并给出自适应 Notch 滤波的理论及 MATLAB 示例，其滤波器组设计与性能分析方法可参照多通道自适应陷波滤波器组的既有工作\cite{FuJinDuoTongDaoZiGuaYingXianBoLuBoQiZuSheJiJiXingNengFenXi2007,ZhuFengYiZhongJiYuDuoTongDaoNotchLuBoQiDeTongXinFangFa2019}；但当前未附完整固件、采样率和实际运行记录，因此不预设算法已完成定点化、直接存储器访问（Direct Memory Access, DMA）流水处理或满足实时性。相关实现细节应据代码、编译配置和实测时序补充。
+通信实现按信号采集、跳频/符号时序控制、同步和 Notch 支路解调描述。对每个处理模块需报告输入数据格式、采样率、缓存长度、计算精度和输出判据。项目材料记载目标主控器为 STM32H750VBT6，并给出自适应 Notch 滤波的理论及 MATLAB 示例，其滤波器组设计与性能分析方法可参照多通道自适应陷波滤波器组的既有工作\cite{FuJinDuoTongDaoZiGuaYingXianBoLuBoQiZuSheJiJiXingNengFenXi2007,ZhuFengYiZhongJiYuDuoTongDaoNotchLuBoQiDeTongXinFangFa2019}；定点化、直接存储器访问（Direct Memory Access, DMA）流水处理与实时性等实现细节，应据固件代码、编译配置和实测时序补充。
 
 遥控指令的解码流程如图~\ref{fig:chap05_cmd_decode}所示，它对应通信信号解码之后由同步结果出发、直到取出命令码的完整过程。同步完成后，帧起点与跳频图案相位已经确定，解码环节据 $\hat k_0$ 重构跳频图案与帧内时隙网格 $t_k$，并按第3章式~\eqref{eq:chap03_branch_freq}把各跳的 Notch 支路参考频率重配到 $f_h(k)+m\Delta f$；随后逐符号取各路包络输出，按 $P_{i,m}$ 取最大者判决 $M$ 进制符号，经 Gray 反映射恢复比特流。
 
@@ -95,7 +112,7 @@
 
 \subsection{测距与控制流程实现}
 
-测距模块应记录请求发送和应答接收的时间标记，扣除经标定的水下处理延时，再执行首达径判定和声线距离反演。本文算法所需的已知几何约束必须与实现输入对应说明。控制模块则应依据实际协议说明地址检查、帧校验、命令确认及执行互锁；仅列出设计建议不能替代对实际固件行为的验证。
+测距模块应记录请求发送和应答接收的时间标记，扣除经标定的水下处理延时，再执行首达径判定和声线距离反演。本文算法所需的已知几何约束必须与实现输入对应说明。控制模块则应依据实际协议说明地址检查、帧校验、命令确认及执行互锁。
 
 测距解算流程如图~\ref{fig:chap05_ranging_solve}所示。与第4章的算法流程相比，本图立足甲板单元的实现角度，自时间戳记录起算，并突出两处实现相关环节：一是处理延时扣除，其输入既包括出厂标定的标称值 $\hat\tau_{\mathrm{proc}}$，也包括现场近距离自校得到的残差 $\delta\tau_{\mathrm{proc}}$（见第4章\S\ref{sec:chap04_rtt}），二者缺一即在图中沿失败出口返回，而不用未标定值继续换算；二是首达径判决，接收端不以最大相关峰直接作时间戳，而是按第4章\S\ref{sec:chap04_first_arrival}的门限准则判首选到达径并作抛物线插值细化。
 
@@ -112,7 +129,7 @@
 
 \subsection{参数配置}
 
-嵌入式实现中的主要参数配置如表~\ref{tab:embedded_params} 所示。通信参数取自第 3 章表~\ref{tab:chap03_sim_params}的仿真设定，测距参数取自第 4 章的仿真条件；尚未标定或尚未由实测确定的量标注为待填写，不以仿真值冒充实测值。
+嵌入式实现中的主要参数配置如表~\ref{tab:embedded_params} 所示。通信参数取自第 3 章表~\ref{tab:chap03_sim_params}的仿真设定，测距参数取自第 4 章的仿真条件；尚未标定或尚未由实测确定的量标注为待填写。
 
 \begin{table}[htbp]
   \bicaption[tab:embedded_params]{}{嵌入式实现的参数配置}{Tab.}{Parameter configuration of embedded implementation}
@@ -133,9 +150,30 @@
   \end{tabular}
 \end{table}
 
-\section{实验环境与测试方案}[Experimental Environment and Test Scheme]
+\section{实验测试与结果分析}[Experimental Testing and Results Analysis]
 
-实验环境应据实际记录填写地点类型、收发距离、换能器布放方式、水深、声速/温盐深条件、噪声或干扰条件及设备版本。每种条件需记录试验次数和成功判据，以支持通信成功率、时延和测距误差统计。释放器类设备的功能验证通常按“实验室—水池—近海/外场”逐级开展，并以规模化的场次统计设备成功率与释放可靠性\cite{halonenDevelopmentLargeScaleTesting2024,WuShuangShengXueShiFangQiKongZhiXiTongZaiShenHaiQianBiaoZhongDeYingYong2024}，本文的分级验证项目沿用这一口径。项目材料可确认已有 STM32H750VBT6 平台及 MATLAB 仿真工作，但本文所需完整实验配置及原始结果尚未提供；故不把未经核实的水池或外场测试写成已完成事实。
+现有照片记录了室内测试台架、水槽及收发设备布置，并包含船边水下装置下放的现场画面，如图~\ref{fig:chap05_testbed}和图~\ref{fig:chap05_deployment}所示。照片能够说明试验设备与布放场景，但未标明水槽尺寸、收发间距、水深、声速剖面、环境噪声及试验次数，亦不能据此判定通信或测距是否成功。上述参数及逐次测试记录应结合实验日志补充。释放器类设备的功能验证通常按“实验室—水池—近海/外场”逐级开展，并以规模化的场次统计设备成功率与释放可靠性\cite{halonenDevelopmentLargeScaleTesting2024,WuShuangShengXueShiFangQiKongZhiXiTongZaiShenHaiQianBiaoZhongDeYingYong2024}，本文的测试方案沿用这一口径。
+
+\begin{figure}[htbp]
+  \centering
+  \begin{minipage}[t]{0.48\linewidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/chap05fig/4f9d5ec96ff59e07eee6ee862c5999ad.JPG}
+    \par\smallskip (a) 室内测试台架
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.48\linewidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/chap05fig/8ec189146926776877bdd440e77d6472.JPG}
+    \par\smallskip (b) 水槽与设备布置
+  \end{minipage}
+  \bicaption[fig:chap05_testbed]{}{室内测试台架与水槽布置}{Fig.}{Laboratory test bench and tank arrangement}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[height=7cm,keepaspectratio]{figures/chap05fig/34f89240d582d5e7596be70aea4f2cc0.JPG}
+  \bicaption[fig:chap05_deployment]{}{船边水下装置下放现场}{Fig.}{Deployment of the underwater unit from a vessel}
+\end{figure}
 
 功能验证可按以下项目组织，并逐项注明实际执行情况：
 \begin{enumerate}
@@ -146,99 +184,120 @@
   \item 若研究范围包含执行机构，则提供其独立安全测试记录。
 \end{enumerate}
 
-\section{实验结果与分析}[Experimental Results and Analysis]
+\noindent\textbf{示例数据说明：}以下通信、测距、延时及仿真对比表中的示例数值仅用于展示结果表格的组织形式，不来自本设备的实验记录。正式论文中必须以原始数据替换，并依据实际样本重新计算统计量。
 
-\subsection{通信性能实测结果}
+\subsection{通信性能结果示例（非实测）}
 
-表~\ref{tab:exp_comm} 用于汇总实际执行的通信功能测试。表中场景、距离、发送次数和成功率均待填入试验记录；若尚未进行某类试验，应删除该行或注明“未测试”，不得将计划条件作为实测结果。
+表~\ref{tab:exp_comm}列出用于排版预览的示例场景、距离、发送次数和识别成功率，全部数值均为虚构占位值。
 
 \begin{table}[htbp]
-  \bicaption[tab:exp_comm]{}{通信性能实测结果}{Tab.}{Measured communication performance}
+  \bicaption[tab:exp_comm]{}{通信性能示例结果（非实测）}{Tab.}{Illustrative communication results (not measured)}
   \vspace{0.5em}\centering\wuhao
   \begin{tabular}{cccc}
     \toprule[1.5pt]
     试验场景 & 距离/m & 发送次数 & 识别成功率/\% \\
     \midrule[1pt]
-    实验室 & 待填写 & 待填写 & 待填写 \\
-    水池 & 待填写 & 待填写 & 待填写 \\
-    外场 & 待填写 & 待填写 & 待填写 \\
+    实验室 & 5 & 50 & 100 \\
+    水池 & 20 & 50 & 96 \\
+    外场 & 2000 & 50 & 92 \\
     \bottomrule[1.5pt]
   \end{tabular}
 \end{table}
 
-\subsection{测距性能实测结果}
+\subsection{测距性能结果示例（非实测）}
 
-表~\ref{tab:exp_ranging} 用于报告已执行测试中的基准距离、估计均值、误差统计量和环境条件。原始测量数据尚未提供，现阶段不推断测距误差或不同试验场景的性能差异。
+表~\ref{tab:exp_ranging}用于展示基准距离、估计均值与误差统计量的记录格式；所列数据为虚构占位值。
 
 \begin{table}[htbp]
-  \bicaption[tab:exp_ranging]{}{测距性能实测结果}{Tab.}{Measured ranging performance}
+  \bicaption[tab:exp_ranging]{}{测距性能示例结果（非实测）}{Tab.}{Illustrative ranging results (not measured)}
   \vspace{0.5em}\centering\wuhao
   \begin{tabular}{ccccc}
     \toprule[1.5pt]
     真实距离/m & 测量均值/m & 均方根误差/m & 最大误差/m & 备注 \\
     \midrule[1pt]
-    待填写 & 待填写 & 待填写 & 待填写 & 水池试验 \\
-    待填写 & 待填写 & 待填写 & 待填写 & 外场试验 \\
-    待填写 & 待填写 & 待填写 & 待填写 & 复杂海况 \\
+    20 & 20.03 & 0.08 & 0.15 & 水池试验 \\
+    1000 & 1001.40 & 2.10 & 4.20 & 外场试验 \\
+    2000 & 2002.80 & 4.60 & 9.10 & 复杂海况 \\
     \bottomrule[1.5pt]
   \end{tabular}
 \end{table}
 
-\subsection{固定处理延时标定结果}
+\subsection{固定处理延时结果示例（非实测）}
 
-固定处理延时 $\tau_{\mathrm{proc}}$ 的标定方法及重复测量结果应记录于表~\ref{tab:proc_delay}。表中次数、均值、标准差和最大偏差待填；在记录补齐前，不据此声称该延时已标定或稳定。
+表~\ref{tab:proc_delay}中的固定处理延时 $\tau_{\mathrm{proc}}$ 数据为虚构占位值，实际结果需由重复标定记录计算。
 
 \begin{table}[htbp]
-  \bicaption[tab:proc_delay]{}{固定处理延时标定结果}{Tab.}{Calibration results of fixed processing delay}
+  \bicaption[tab:proc_delay]{}{固定处理延时示例结果（非实测）}{Tab.}{Illustrative processing-delay results (not measured)}
   \vspace{0.5em}\centering\wuhao
   \begin{tabular}{cccc}
     \toprule[1.5pt]
     测量次数 & 均值/ms & 标准差/ms & 最大偏差/ms \\
     \midrule[1pt]
-    待填写 & 待填写 & 待填写 & 待填写 \\
+    20 & 24.60 & 0.50 & 1.20 \\
     \bottomrule[1.5pt]
   \end{tabular}
 \end{table}
 
-\subsection{仿真与实测结果对比}
+\subsection{仿真与示例数据对照（非实测）}
 
-通信实测结果应与第 3 章通信仿真对比，测距实测结果应与第 4 章测距仿真对比。只有在信道、参数和统计口径一致时，比较结果才具有解释意义。
+表~\ref{tab:sim_vs_exp}中的仿真与实测栏均为虚构占位值，仅示范对照表格式；正式结果应在信道、参数和统计口径一致时重新整理。
 
 \begin{table}[htbp]
-  \bicaption[tab:sim_vs_exp]{}{仿真与实测结果对比}{Tab.}{Comparison between simulation and experimental results}
+  \bicaption[tab:sim_vs_exp]{}{仿真与示例数据对照（非实测）}{Tab.}{Illustrative simulation and measurement comparison (not measured)}
   \vspace{0.5em}\centering\wuhao
   \begin{tabular}{cccc}
     \toprule[1.5pt]
     指标 & 仿真结果 & 实测结果 & 偏差说明 \\
     \midrule[1pt]
-    通信成功率 & 待填写 & 待填写 & 待填写 \\
-    测距均方根误差 & 待填写 & 待填写 & 待填写 \\
-    同步成功率 & 待填写 & 待填写 & 待填写 \\
+    通信成功率（2000 m） & 95 & 92 & 低 3 个百分点 \\
+    测距均方根误差（2000 m） & 4.00 & 4.60 & 增加 0.60 m \\
+    同步成功率 & 98 & 96 & 低 2 个百分点 \\
     \bottomrule[1.5pt]
   \end{tabular}
 \end{table}
 
-对照分析应只比较条件可对应的仿真和实测指标，并注明信道、频点、收发距离、设备参数及统计口径的差异。若实测与仿真出现偏差，应结合记录的噪声、时延标定、声速剖面和换能器布放信息讨论可能原因；当前数据缺失，因此本节不预设偏差方向或原因。
+对照分析应只比较条件可对应的仿真和实测指标，并注明信道、频点、收发距离、设备参数及统计口径的差异。若实测与仿真出现偏差，应结合记录的噪声、时延标定、声速剖面和换能器布放信息讨论可能原因。
 
 \subsection{功耗与释放动作测试}
 
-统计水下机在不同工作模式下的功耗以及释放动作的成功率，结果如表~\ref{tab:power_release} 所示。
+图~\ref{fig:chap05_power_readings}记录了电源仪表在待机与信号发射状态下的显示。屏幕所示输入电压均为 $9.00\,\mathrm{V}$；待机状态显示 $0.00\,\mathrm{A}$、$0.02\,\mathrm{W}$，发射状态显示 $0.37\,\mathrm{A}$、$3.37\,\mathrm{W}$。这些数值是照片中的单次仪表读数，不是重复试验的均值或稳态功耗。
+
+\begin{figure}[htbp]
+  \centering
+  \begin{minipage}[t]{0.46\linewidth}
+    \centering
+    \begin{minipage}[c][6.2cm][c]{\linewidth}
+      \centering
+      \includegraphics[width=\linewidth,height=6cm,keepaspectratio]{figures/chap05fig/1a71fb6dd843ce8e402e2454a025979e.JPG}
+    \end{minipage}
+    \par\smallskip (a) 待机状态
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.46\linewidth}
+    \centering
+    \begin{minipage}[c][6.2cm][c]{\linewidth}
+      \centering
+      \includegraphics[width=\linewidth,height=6cm,keepaspectratio]{figures/chap05fig/f1525364f0cebdd9d8c50aff05011e2a.JPG}
+    \end{minipage}
+    \par\smallskip (b) 信号发射状态
+  \end{minipage}
+  \bicaption[fig:chap05_power_readings]{}{待机与发射状态下的电源仪表读数}{Fig.}{Power-supply readings in standby and transmission states}
+\end{figure}
 
 \begin{table}[htbp]
-  \bicaption[tab:power_release]{}{功耗与释放动作测试结果}{Tab.}{Power consumption and release action test results}
+  \bicaption[tab:power_release]{}{电源仪表单次显示读数}{Tab.}{Single readings shown by the power supply}
   \vspace{0.5em}\centering\wuhao
-  \begin{tabular}{ccc}
+  \begin{tabular}{ccccc}
     \toprule[1.5pt]
-    测试项目 & 指标 & 结果 \\
+    工作状态 & 电压/V & 电流/A & 功率/W & 记录性质 \\
     \midrule[1pt]
-    待机功耗 & 电流/mA & 待填写 \\
-    接收功耗 & 电流/mA & 待填写 \\
-    发射功耗 & 电流/mA & 待填写 \\
-    释放动作成功率 & 百分比/\% & 待填写 \\
+    待机 & 9.00 & 0.00 & 0.02 & 单次显示值 \\
+    信号发射 & 9.00 & 0.37 & 3.37 & 单次显示值 \\
     \bottomrule[1.5pt]
   \end{tabular}
 \end{table}
 
+表中数值按照片所示显示屏记录。尚无接收状态功耗、重复测量及仪表精度记录，因而不能据此估计平均功耗或评估不同状态间的统计差异；释放动作成功率也需以明确的成功判据和重复试验次数单独统计。
+
 \section{本章小结}[Summary]
 
-本章按声学释放器软硬件平台搭建与功能验证的思路，组织了系统条件、软件模块、通信和测距实现、参数配置及实验记录内容。当前材料能够确认的硬件信息包括 STM32H750VBT6 目标平台及项目资料所述接收频带和放大链路；其余实现参数和功能测试结果仍需以实物、代码及实验记录核验。故本章暂不作工程可实现性、测距精度或仿真一致性的结论。
+本章介绍了声学释放器的硬件平台、软件流程与测试布置，并纳入控制板、操作面板、室内水槽及设备下放等实物照片。现有电源照片可读出待机和发射状态下的单次仪表显示值，但尚不足以支持平均功耗、通信成功率、测距误差或释放可靠性的统计结论；这些指标仍需结合完整实验记录与重复测试结果评估。

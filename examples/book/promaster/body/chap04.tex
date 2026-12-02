@@ -5,23 +5,23 @@
 \chapter{水下快速测距算法研究与仿真}[Fast Underwater Ranging Algorithm and Simulation]
 \label{chap04}
 
-本章只讨论测距问题，形成“往返时延模型—时间戳提取—声线正演—快速反演—误差分析”的独立证据链。通信算法仅作为请求和应答的承载方式，不在本章重复讨论 SFH-MFSK 调制与解调。声线正演与快速反演沿用射线声学的处理思路，但目标是单对应答器之间的距离估计，而非多参考节点条件下的三维定位；两者的输入量与可解条件不同，文献方案与本文的取舍在\S\ref{sec:chap04_problem}中对照说明。
+本章面向声学释放器的测距需求，研究基于快速迭代射线追踪的水下测距方法。声速剖面沿深度非均匀分布使声线发生弯曲，若按单一常声速把传播时间直接换算为距离，将产生随作用距离增长的系统性偏差；而水下机受低功耗与算力约束，难以承担逐层数值积分。为此本章采用端侧解耦的分工架构：水下机只按高分辨率匹配滤波捕获前置同步头、记录严格标定的固定处理延时并回发应答，甲板单元在获得单程净声传播时延后调用实测或历史声速剖面，运行改进的快速迭代射线追踪算法，解算几何斜距、水平距离与波束入射角。算法保留原迭代射线追踪方法的“掠射角单调性快速二分搜索”与“声速剖面精简分层建模”两条精髓，并把原本用于多节点三维声场匹配的迭代目标，收敛为“在已知（或含误差）收发深度约束下，由实测往返净传播时延反演本征声线”的单点测距问题。
 
-\section{测距问题描述与技术路线}[Problem Statement and Technical Route]
+\section{声学释放器往返测距模型与误差源分析}[Round-Trip Ranging Model and Error Source Analysis]
 \label{sec:chap04_problem}
 
 声学释放器的测距发生在甲板单元与水下机之间，流程固定为“甲板单元发射请求—水下机应答—甲板单元接收应答”。该流程决定了三件事：其一，两端之间没有共享时钟，因此只能使用往返时延而非单程到达时刻；其二，水下机只有一台，不构成参考节点阵列，无法像多节点定位那样由空间冗余消去声速误差；其三，应答时刻由水下机固件确定，处理延时必须单独标定。基于此，本章的输入量限定为三项：往返时延观测量$\Delta t_{\rm meas}$及其派生的单程时延$\hat{\tau}_{\rm prop}$、声速剖面$S=[(s_i,d_i)]_{i=0}^{I}$、以及两端深度近似值$(z_a,z_b)$。
 
-“不依赖目标深度直接输入”这一提法在本文中有确定边界：深度不作为待反演的未知量参与求解，而作为近似已知值进入声线正演。若把$z_b$也当作未知量，则单次往返时延只给出一个方程而含两个未知量（初始掠射角与接收深度），解必不唯一。本系统只有单台应答器，不具备补足方程数所需的观测冗余，故必须依靠已知或可估的深度值闭合方程；这一取舍同时把深度误差引入误差预算，其量级与可接受性在\S\ref{sec:chap04_inversion}中单独检验。因此，“不依赖目标深度直接输入”在本章应理解为“不把深度作为待反演量”，而非“完全不使用深度信息”。
+“不依赖目标深度直接输入”这一提法在本文中有确定边界：深度不作为待反演的未知量参与求解，而作为近似已知值进入声线正演。若把$z_b$也当作未知量，则单次往返时延只给出一个方程而含两个未知量（初始掠射角与接收深度），解必不唯一。本系统只有单台应答器，不具备补足方程数所需的观测冗余，故必须依靠已知或可估的深度值闭合方程；这一取舍同时把深度误差引入误差预算，其量级与可接受性在\S\ref{sec:chap04_sens}中单独检验。
 
-本章的技术路线按四段展开。第一段是观测建模（\S\ref{sec:chap04_rtt}、\S\ref{sec:chap04_first_arrival}），把物理传播时延从测量时延中分离出来，并给出首达径提取的判据与误差性质。第二段是声线正演（\S\ref{sec:chap04_forward}），在分层声速剖面下把传播时间与水平距离写成初始掠射角的解析函数。第三段是快速反演（\S\ref{sec:chap04_fast}、\S\ref{sec:chap04_inversion}），利用正演量对该角的单调性以二分法求解，再由水平距离与深度差合成斜距。第四段是误差与效率（\S\ref{sec:chap04_svp}至\S\ref{sec:chap04_error}），用仿真分级考察各误差源，并给出实时性指标。角度定义与第 2 章式~\eqref{eq:snell}一致，即$\theta$为声线与水平方向的夹角，后文不再重复说明。
+本章的技术路线按四段展开。第一段是观测建模（\S\ref{sec:chap04_rtt}、\S\ref{sec:chap04_first_arrival}），把物理传播时延从测量时延中分离出来，并给出首达径提取的判据与误差性质。第二段是声线正演（\S\ref{sec:chap04_forward}），在分层声速剖面下把传播时间与水平距离写成初始掠射角的解析函数，并对剖面作精简以满足实时性。第三段是快速反演（\S\ref{sec:chap04_monotone}至\S\ref{sec:chap04_sens}），利用正演量对该角的单调性以二分法求解，再由水平距离与深度差合成斜距，并检验深度误差的传播。第四段是仿真验证（\S\ref{sec:chap04_traj}至\S\ref{sec:chap04_budget}），分级归因各误差源，并与常声速、等效声速等传统方法对比精度与实时性。角度定义与第 2 章式~\eqref{eq:snell}一致，即$\theta$为声线与水平方向的夹角，后文不再重复说明。
 
-本章的求解流程参照文献的快速声线追踪方案\cite{huangFastRaytracingbasedPrecise2024}：以 Snell 定律为基本原理证明时延与水平距离关于初始掠射角单调，用二分搜索代替逐角度遍历；并以分段线性层简化声速剖面，降低单次正演的计算量。其外层深度迭代依赖多参考节点的超定观测，本系统不具备该条件，故深度改为带不确定度的已知量，取舍见\S\ref{sec:chap04_inversion}。
+本章的求解流程参照文献的快速声线追踪方案\cite{huangFastRaytracingbasedPrecise2024}：以 Snell 定律为基本原理证明时延与水平距离关于初始掠射角单调，用二分搜索代替逐角度遍历；并以分段线性层简化声速剖面，降低单次正演的计算量。其外层深度迭代依赖多参考节点的超定观测，本系统不具备该条件，故深度改为带不确定度的已知量，取舍见\S\ref{sec:chap04_sens}。
 
-\section{往返时延测量模型}[Round-Trip Delay Measurement Model]
+\subsection{端侧解耦的往返测距系统架构}[Decoupled Round-Trip Ranging Architecture]
 \label{sec:chap04_rtt}
 
-往返时延法是水声测距中原理最直接、实现代价相对较低的一类方法，其误差主要来自处理延时标定、收发互易性与时间戳检测精度\cite{CaiLongFeiShuiShengCeJuJiShuFangFaFangZhenYanJiu2015,XingZhiGangFengJinXingLiuBoShengShuiShengCeJuShuXueMoXingYanJiu2000}。设甲板单元发射请求的时刻为$t_1$，水下机检测到请求首达径的时刻为$t_2$，水下机完成处理并发射应答的时刻为$t_3$，甲板单元检测到应答首达径的时刻为$t_4$。则
+往返时延法是水声测距中原理最直接、实现代价相对较低的一类方法，其误差主要来自处理延时标定、收发互易性与时间戳检测精度\cite{CaiLongFeiShuiShengCeJuJiShuFangFaFangZhenYanJiu2015,XingZhiGangFengJinXingLiuBoShengShuiShengCeJuShuXueMoXingYanJiu2000}。设甲板单元发射请求的时刻为$t_1$，水下机检测到请求首达径的时刻为$t_2$，水下机完成处理并发射应答的时刻为$t_3$，甲板单元检测到应答首达径的时刻为$t_4$，其时序关系如图~\ref{fig:chap04_timing}所示。则
 \begin{equation}
  \Delta t_{\rm meas}=t_4-t_1
  =\tau_{\rm up}+\tau_{\rm proc}+\tau_{\rm down},
@@ -35,6 +35,17 @@
 \end{equation}
 式~\eqref{eq:chap04_prop}是声线反演的时间输入，不等同于距离。
 
+\begin{figure}[htbp]
+ \centering
+ \begin{tikzpicture}[x=1cm,y=1cm]
+  \input{figures/ranging_timing.tex}
+ \end{tikzpicture}
+ \caption[往返测距的端侧解耦时序]{往返测距的端侧解耦时序}
+ \label{fig:chap04_timing}
+\end{figure}
+
+图~\ref{fig:chap04_timing}同时说明了本文的端侧解耦分工。水下机长期潜伏海底、受电池与算力约束，故只承担两项轻量任务：以与前置同步头匹配的高分辨率相关器捕获首达径，得到$t_2$；经严格标定的固定处理延时后于$t_3$回发应答帧，本身不作任何声线数值积分。全部逐层积分与二分反演都放在算力充裕的甲板单元：甲板单元记录$t_1$与$t_4$，扣除$\hat{\tau}_{\rm proc}$得到单程净传播时延$\hat{\tau}_{\rm prop}$，再调用实测或历史声速剖面运行快速迭代射线追踪算法，输出斜距、水平距离与波束入射角。这一分工把“重反演”从功耗受限的水下端移出，是本章算法能够以单应答器实现高精度测距的前提。
+
 处理延时由固件决定，同一批设备之间也存在分散，因此不能只取一次出厂测量值。本文采用两段式标定：出厂阶段以环路回送方式测得多台设备的延时分布，取其均值作为标称值$\bar\tau_{\rm proc}$，并记录标准差；现场阶段在任务开始前用一次近距离直连（几何时延可忽略）做单点自校，把当次测量值与标称值之差记作残差$\delta\tau_{\rm proc}$。近距离自校的意义在于把温度、电压与固件版本差异带来的慢漂移从标称值中分离出来，但它无法分辨“延时漂移”与“近距离几何时延”，故自校距离必须足够小，且其残余几何时延应计入$\delta\tau_{\rm proc}$。
 
 式~\eqref{eq:chap04_prop}的除以二是建立在上下行传播时间相等的前提上的。实际海况中，两端换能器深度不同、声速剖面在往返时间内的变化、以及海面起伏引起的反射路径差异，都会使$\tau_{\rm up}\ne\tau_{\rm down}$。记偏离量为
@@ -42,16 +53,9 @@
  \delta\tau_{\rm asy}=\frac{\tau_{\rm up}-\tau_{\rm down}}{2},
 \label{eq:chap04_asym}
 \end{equation}
-则单程时延的真值可写为$\tau_{\rm prop}=\hat{\tau}_{\rm prop}+\delta\tau_{\rm proc}/2+\delta\tau_{\rm asy}$。需要强调的是，$\delta\tau_{\rm asy}$无法由单次往返观测本身分离——它和$\tau_{\rm prop}$以相同方式进入$\Delta t_{\rm meas}$，只能通过外部信息（如已知深度差与声速剖面算得的正演时延、或多次测量的统计一致性）加以约束。因此本章在误差分析中把$\delta\tau_{\rm asy}$列为独立误差项，而不把它折算进声速模型误差，避免后续归因错误。
+则单程时延的真值可写为$\tau_{\rm prop}=\hat{\tau}_{\rm prop}+\delta\tau_{\rm proc}/2+\delta\tau_{\rm asy}$。需要强调的是，$\delta\tau_{\rm asy}$无法由单次往返观测本身分离——它和$\tau_{\rm prop}$以相同方式进入$\Delta t_{\rm meas}$，只能通过外部信息（如已知深度差与声速剖面算得的正演时延、或多次测量的统计一致性）加以约束。
 
-综合上述三项，以常声速$c_e$作初步换算时，距离估计的一阶形式为
-\begin{equation}
- \hat R=c_e\left(\hat\tau_{\rm prop}+\frac{\delta\tau_{\rm proc}}{2}+\delta\tau_{\rm asy}\right),
-\label{eq:chap04_budget}
-\end{equation}
-各项量纲一致，偏差同号叠加。式~\eqref{eq:chap04_budget}只用于量级估计与误差分配，不用于最终输出：最终距离由\S\ref{sec:chap04_inversion}的声线反演给出，$c_e$在此仅起把时间误差折算成距离误差的换算作用。该式的用途是回答一个工程问题——在给定距离指标下，处理延时标定精度、互易性偏离与时延检测精度各自需要达到什么水平；三者的允许量按其在式~\eqref{eq:chap04_budget}中的系数等比例分配。
-
-\section{首达径检测与时间戳提取}[First-Arrival Detection and Timestamp Extraction]
+\subsection{测时误差与声速分层弯曲误差建模}[Timing Error and Stratification-Induced Bending Error]
 \label{sec:chap04_first_arrival}
 
 多径条件下，最大相关峰可能属于后续反射路径，因此采用匹配滤波和首达径门限联合判决。到达时刻估计的性能取决于首达径判决准则与噪声门限的配合，多特征融合等处理方法可提高弱多径条件下的估计稳健性\cite{maTimeArrivalEstimation2023}；利用多径时延结构开展水声测距，也是同一思路的另一条实现途径\cite{HaoMengHuaJiYuQianHaiDuoJingShiYanDeFuHeMaShuiShengCeJuYanJiu2020}。设发送参考信号为$s(t)$，接收信号为$r(t)$，匹配滤波输出为
@@ -82,11 +86,11 @@
  \end{cases}
 \label{eq:chap04_first_arrival}
 \end{equation}
-其中$n_{\rm prev}$为已接受的上一峰位置。第一式是幅度条件，第二式保证候选峰之前不存在同样过门限的更早峰（即$\Delta_b$内无竞争），第三式防止同一路径的峰分裂被重复计入。三者同时成立才输出时间戳，任一不成立则继续搜索。$\Delta_b$的取值应大于发射信号自相关主瓣宽度、小于最小预期多径时延差；$\Delta_p$同理，二者都需在仿真与平台测试中保持一致，不可一处按理论值、另一处按调试值。
+其中$n_{\rm prev}$为已接受的上一峰位置。第一式是幅度条件，第二式保证候选峰之前不存在同样过门限的更早峰（即$\Delta_b$内无竞争），第三式防止同一路径的峰分裂被重复计入。三者同时成立才输出时间戳，任一不成立则继续搜索。$\Delta_b$的取值应大于发射信号自相关主瓣宽度、小于最小预期多径时延差，$\Delta_p$同理。
 
 首达径检测误差不是对称的。若真实首达径幅度被噪声压到门限以下而由后续反射路径触发判决，则测得时延偏大，距离估计系统性偏大；反之，若把首达径之前的噪声起伏或信道前驱拖尾判为首达径，则时延偏小，距离估计偏小。两种误判的概率随信噪比与门限而变，故在给定门限下，首达径误差的均值一般不为零。这一点对误差分析很重要：\S\ref{sec:chap04_error}中该项误差须报告偏差与标准差两个量，只报标准差会掩盖系统性偏移。
 
-按上述判据做仿真，本节采用独立的测距仿真条件：单个 LFM 时宽$T_p=16\,\mathrm{ms}$、带宽$B_p=4\,\mathrm{kHz}$、起始频率$9\,\mathrm{kHz}$、采样率$32\,\mathrm{kHz}$，两端各加占时宽 10\% 的 Tukey 渐变以压低距离旁瓣。需要说明，第 3 章通信链路的前导时宽、采样率与符号周期按表~\ref{tab:chap03_sim_params}取，与本节的取值不同；本节只考察首达径检测与抛物线插值本身的精度，不涉及与通信链路的参数一致性。三径信道取直达、海面反射与海底反射，相对时延$0$、$2.2$、$5.0\,\mathrm{ms}$，幅度经功率归一后约为$0.63$、$0.72$、$0.28$——注意反射径幅度大于直达径，这正是“最大相关峰不等于首达径”的典型情形。门限按单帧虚警率$P_{\rm fa}=1\%$、由式~\eqref{eq:chap04_threshold_pfa}反解为$\gamma=4.48\sigma_n$（对应$13.0\,\mathrm{dB}$）。
+按上述判据做仿真，本节采用独立的测距仿真条件：单个 LFM 时宽$T_p=16\,\mathrm{ms}$、带宽$B_p=4\,\mathrm{kHz}$、起始频率$9\,\mathrm{kHz}$、采样率$32\,\mathrm{kHz}$，两端各加占时宽 10\% 的 Tukey 渐变以压低距离旁瓣。需要说明，第 3 章通信链路的前导时宽、采样率与符号周期按表~\ref{tab:chap03_sim_params}取，与本节的取值不同；本节只考察首达径检测与抛物线插值本身的精度，不涉及与通信链路的参数一致性。三径信道取直达、海面反射与海底反射，按 $z_a=10\,\mathrm{m}$、$z_b=950\,\mathrm{m}$、$R=2\,\mathrm{km}$ 的几何关系折算，相对时延为$0$、$6.1$、$32.5\,\mathrm{ms}$，幅度经功率归一后约为$0.63$、$0.72$、$0.28$——注意海面反射径幅度大于直达径，这正是“最大相关峰不等于首达径”的典型情形。门限按单帧虚警率$P_{\rm fa}=1\%$、由式~\eqref{eq:chap04_threshold_pfa}在$N_w=384$个分辨单元上反解为$\gamma=4.59\sigma_n$（对应$13.3\,\mathrm{dB}$）；$N_w$按观测窗长（$20\,\mathrm{ms}$ 前导＋$16\,\mathrm{ms}$ 脉冲＋$60\,\mathrm{ms}$ 拖尾，共 $96\,\mathrm{ms}$）与信号带宽之积估计。
 
 \begin{figure}[htbp]
  \centering
@@ -95,14 +99,46 @@
  \label{fig:chap04_first_arrival}
 \end{figure}
 
-图~\ref{fig:chap04_first_arrival}(a)给出$E_s/N_0=18\,\mathrm{dB}$时一次实现的匹配滤波输出：最强峰出现在$2.2\,\mathrm{ms}$处（方框），而首达径在$0\,\mathrm{ms}$处（圆圈），两者相差的正是海面反射的附加路径长度。若按最大峰判决，时延将恒偏大$2.2\,\mathrm{ms}$，折算为距离约 3.3 m；这一偏差不随信噪比改善而减小，属于结构性误差，故必须先判首达径再插值。图~\ref{fig:chap04_first_arrival}(b)只统计正确锁定（$|e|\le400\,\mu\mathrm{s}$）的样本：首达径判决的均方根（Root Mean Square, RMS）误差由$14\,\mathrm{dB}$时的$30.7\,\mu\mathrm{s}$降到$20\,\mathrm{dB}$的$18.1\,\mu\mathrm{s}$、$30\,\mathrm{dB}$的$5.8\,\mu\mathrm{s}$，与$1/B_p=250\,\mu\mathrm{s}$的时间分辨率相比已细一个量级以上，余量来自抛物线插值对峰顶曲率的利用；偏差则全程在$+7\,\mu\mathrm{s}$以内，未出现随信噪比变化的系统性趋势。最大峰判决的偏差则始终停在$+2.2\,\mathrm{ms}$附近，与信噪比无关，这一条曲线就是“最大峰不等于首达径”的直接证据。
+图~\ref{fig:chap04_first_arrival}(a)给出$E_s/N_0=20\,\mathrm{dB}$时一次实现的匹配滤波输出：最强峰出现在$6.1\,\mathrm{ms}$处（方框），而首达径在$0\,\mathrm{ms}$处（圆圈），两者相差的正是海面反射的附加路径长度。若按最大峰判决，时延将恒偏大$6.1\,\mathrm{ms}$，折算为距离约 9.2 m；这一偏差不随信噪比改善而减小，属于结构性误差，故必须先判首达径再插值。图~\ref{fig:chap04_first_arrival}(b)中，首达径判决只统计正确锁定（$|e|\le400\,\mu\mathrm{s}$）的样本：其均方根（Root Mean Square, RMS）误差由$16\,\mathrm{dB}$时的$25.3\,\mu\mathrm{s}$降到$22\,\mathrm{dB}$的$14.2\,\mu\mathrm{s}$、$30\,\mathrm{dB}$的$5.5\,\mu\mathrm{s}$，与$1/B_p=250\,\mu\mathrm{s}$的时间分辨率相比已细一个量级以上，余量来自抛物线插值对峰顶曲率的利用；偏差则全程在$\pm3.4\,\mu\mathrm{s}$以内，未出现随信噪比变化的系统性趋势。同一图中最大峰判决的偏差始终停在$+4.8$至$+6.1\,\mathrm{ms}$，与信噪比无关，这一条曲线就是“最大峰不等于首达径”的直接证据。
 
-图~\ref{fig:chap04_first_arrival}(c)给出两种失败模式的占比，须与(b)合读：(b)的低 RMS 只说明“一旦锁定就准”，并不说明“一定能锁定”。$14\,\mathrm{dB}$时漏检仍占$77\%$、误锁占$16\%$，正确锁定的样本不到十分之一；$16$–$18\,\mathrm{dB}$区间漏检降到$27\%$以下，但误锁升至$41\%$并成为主要失败模式；$20\,\mathrm{dB}$及以上两者同时归零。这一段“漏检下降、误锁上升、随后同时归零”的过渡带说明，仅按漏检率整定门限是不够的：把门限压低可以改善漏检，却会让更多帧落到强反射径上，故门限须与保护区间$\Delta_b$一同整定。按门限反解，直达径与海面反射径分别在$17.0\,\mathrm{dB}$与$15.8\,\mathrm{dB}$处越过门限，两者相差仅$1.2\,\mathrm{dB}$——这正是过渡带只有约$4\,\mathrm{dB}$宽的原因；若两径幅度差更大，过渡带会相应变窄，误锁也更易避免。
+图~\ref{fig:chap04_first_arrival}(c)给出两种失败模式的占比，须与(b)合读：(b)的低 RMS 只说明“一旦锁定就准”，并不说明“一定能锁定”。$14\,\mathrm{dB}$时漏检占$86\%$、误锁占$11\%$，正确锁定的样本不到十分之一；$16$–$18\,\mathrm{dB}$区间漏检降到$35\%$以下，但误锁升至$45\%$并成为主要失败模式；$20\,\mathrm{dB}$时漏检归零，误锁降到 $0.5\%$，$22\,\mathrm{dB}$及以上两者同时归零。这一段“漏检下降、误锁上升、随后同时归零”的过渡带说明，仅按漏检率整定门限是不够的：把门限压低可以改善漏检，却会让更多帧落到强反射径上，故门限须与保护区间$\Delta_b$一同整定。
 
-本节取$\Delta_b=1.0\,\mathrm{ms}$、$\Delta_p=0.5\,\mathrm{ms}$。$\Delta_b$大于$1/B_p=250\,\mu\mathrm{s}$的自相关主瓣宽度、小于最小预期多径时延差$2.2\,\mathrm{ms}$，满足\S\ref{sec:chap04_first_arrival}给出的取值约束；$\Delta_p$取$\Delta_b$的一半，用于合并同一路径分裂出的相邻峰。若实测海域的反射结构与此不同，这两个参数须重算，不可沿用本节数值。
+本节取$\Delta_b=1.0\,\mathrm{ms}$、$\Delta_p=0.5\,\mathrm{ms}$。$\Delta_b$大于$1/B_p=250\,\mu\mathrm{s}$的自相关主瓣宽度、小于最小预期多径时延差$6.1\,\mathrm{ms}$，满足上文给出的取值约束；$\Delta_p$取$\Delta_b$的一半，用于合并同一路径分裂出的相邻峰。若实测海域的反射结构与此不同，这两个参数须重算。
 
-\section{分层声速剖面与声线正演模型}[Sound-Speed Profile and Layered Ray Forward Model]
+除测时误差外，第二类误差来自声速分层弯曲：声线走的是弧线而非直线，按单一声速换算必然产生系统性偏差。把上述两类误差按时间域与几何域分开记账，可把单程时延的真值写为$\tau_{\rm prop}=\hat{\tau}_{\rm prop}+\delta\tau_{\rm proc}/2+\delta\tau_{\rm asy}$，其中前两项已在\S\ref{sec:chap04_rtt}中给出。以常声速$c_e$作初步换算时，距离估计的一阶形式为
+\begin{equation}
+ \hat R=c_e\left(\hat\tau_{\rm prop}+\frac{\delta\tau_{\rm proc}}{2}+\delta\tau_{\rm asy}\right),
+\label{eq:chap04_budget}
+\end{equation}
+各项量纲一致，偏差同号叠加。式~\eqref{eq:chap04_budget}只用于量级估计与误差分配，不用于最终输出：最终距离由\S\ref{sec:chap04_fast}的声线反演给出，$c_e$在此仅起把时间误差折算成距离误差的换算作用。该式的用途是回答一个工程问题——在给定距离指标下，处理延时标定精度、互易性偏离与时延检测精度各自需要达到什么水平；三者的允许量按其在式~\eqref{eq:chap04_budget}中的系数等比例分配。
+
+测距误差至少涉及六类来源，各自的主导条件与可控手段不同，混淆归因会导致改进方向错误。表~\ref{tab:chap04_error_budget}给出分解框架。
+
+\begin{table}[htbp]
+ \bicaption[tab:chap04_error_budget]{}{测距误差来源分解}{Tab.}{Decomposition of ranging error sources}
+ \vspace{0.5em}\centering\wuhao
+ \begin{tabularx}{\linewidth}{@{}l l X X@{}}
+ \toprule[1.5pt]
+ 误差来源 & 对应量 & 主导条件 & 可控手段\\
+ \midrule[1pt]
+ 首达径检测 & $\delta t$ & 低信噪比、强多径、门限失配 & 提高处理增益、按虚警率整定$\gamma$、优化$\Delta_b$与$\Delta_p$\\
+ 处理延时标定 & $\delta\tau_{\rm proc}$ & 温度与电压漂移、固件版本差异 & 两段式标定、任务前近距离自校\\
+ 上下行不对称 & $\delta\tau_{\rm asy}$ & 深度差大、往返期间剖面变化 & 由正演时延约束、多次测量取一致性\\
+ 声速模型 & $S$偏差 & 剖面与实测海域不符、采样粗糙 & 实测剖面、增大采样密度、剖面简化\\
+ 声线分支选择 & — & 存在转向点或多分支声线 & 限定首达径分支、加分支一致性检验\\
+ 深度不确定度 & $\delta z_b$ & 深度传感器精度、标定误差 & 提高深度精度、按式~\eqref{eq:chap04_interval}报告区间\\
+ \bottomrule[1.5pt]
+ \end{tabularx}
+\end{table}
+
+
+\section{分层声线传播模型与声速剖面精简}[Layered Ray Propagation Model and Sound-Speed Profile Simplification]
 \label{sec:chap04_forward}
+
+声线正演是测距反演的基础：只有在给定声速剖面下把传播时间与水平距离写成初始掠射角的显函数，才可能由观测时延反解距离。本节先给出基于 Snell 定律的常梯度分层正演模型，再针对单次正演计算量随层数线性增长的问题，引入面向快速解算的声速剖面精简方法。
+
+\subsection{基于Snell定律的常梯度分层声线正演模型}[Constant-Gradient Layered Ray Forward Model Based on Snell Law]
+\label{sec:chap04_forward_model}
 
 声速由温度、盐度和深度共同决定。第 2 章式~\eqref{eq:sound_speed}已给出本文采用的工程估计式，此处直接沿用，不重复推导；不同声速经验公式在同一海域的偏差量级已有比较研究可供参考\cite{ChenHongXiaLuLianGangHuaFengFanBinLiuNuoFangJunWeiSanZhongChangYongShengSuSuanFaDeBiJiao2005}。声速随深度的变化形成声速剖面，剖面经采样后以离散点列表$S=[(s_i,d_i)]_{i=0}^{I}$表示，相邻采样点之间按线性插值近似。这一近似是声线正演的基础，也是后文讨论剖面简化的出发点。
 
@@ -158,7 +194,7 @@ $q_i$即第$i$层界面处的掠射角正弦，物理上表示该处声线方向
  \theta_c=\arccos\left(\frac{s_0}{\max_i s_i}\right),
 \label{eq:chap04_theta_c}
 \end{equation}
-即$\theta_0\in[\theta_c,\pi/2)$。$\theta_0$的下界$\theta_c$由剖面最浅层与最大声速之比决定，上界$\pi/2$对应水平出射。这一区间是\S\ref{sec:chap04_fast}二分搜索的定义域，也直接决定可解性判据的形式。
+即$\theta_0\in[\theta_c,\pi/2)$。$\theta_0$的下界$\theta_c$由剖面最浅层与最大声速之比决定，上界$\pi/2$对应水平出射。这一区间是\S\ref{sec:chap04_bisect}二分搜索的定义域，也直接决定可解性判据的形式。
 
 \begin{figure}[htbp]
  \centering
@@ -169,11 +205,11 @@ $q_i$即第$i$层界面处的掠射角正弦，物理上表示该处声线方向
  \label{fig:chap04_ray_geom}
 \end{figure}
 
-图~\ref{fig:chap04_ray_geom}给出式~\eqref{eq:chap04_layer}的几何含义：声线在层内为圆弧，在层界处由 Snell 定律保证掠射角连续，故各段圆弧在层界共切线；左侧深度轴与右侧声速剖面共用同一组层界面，使层厚$\Delta d_i$、界面掠射角$\theta_i$与声速折线顶点逐一对应。该例取声速随深度递减，故掠射角逐层增大、声线逐渐变陡，与“声线向声速减小的方向弯曲”这一定性规律一致；图中各段圆弧在层界处的切线方向连续，正是$\cos\theta_i/s_i$守恒的直接体现。反演时已知的是$T(p)$的观测值而不知$p$，因此需要借助$T(p)$对$p$的单调性把观测值反解为$p$，这正是下一节的内容。
+图~\ref{fig:chap04_ray_geom}给出式~\eqref{eq:chap04_layer}的几何含义：声线在层内为圆弧，在层界处由 Snell 定律保证掠射角连续，故各段圆弧在层界共切线；左侧深度轴与右侧声速剖面共用同一组层界面，使层厚$\Delta d_i$、界面掠射角$\theta_i$与声速折线顶点逐一对应。该例取声速随深度递减，故掠射角逐层增大、声线逐渐变陡，与“声线向声速减小的方向弯曲”这一定性规律一致；图中各段圆弧在层界处的切线方向连续，正是$\cos\theta_i/s_i$守恒的直接体现。反演时已知的是$T(p)$的观测值而不知$p$，因此需要借助$T(p)$对$p$的单调性把观测值反解为$p$，这正是\S\ref{sec:chap04_monotone}的内容。
 
-上述几何关系只说明了单层内的形式，要看出“剖面结构如何决定路径族”，需把全剖面的声线画出来。按式~\eqref{eq:chap04_layer}逐层累加，得到图~\ref{fig:chap04_ray_paths}。图(a)为典型深海剖面下同一深度差、不同初始掠射角的路径族：$\theta_0$由 $4^\circ$ 增至 $31^\circ$，路径由贴近水平的长弧线逐渐转为接近竖直的短弧线，海底（3 km）在 $0$ 至 $14.6\,\mathrm{km}$ 的水平范围内被逐条截断。加粗的红色曲线是 $R=3\,\mathrm{km}$ 的反演解，其 $\theta_0^{*}=27.6^\circ$、$H^{*}=2598\,\mathrm{m}$。该图给出一个反演上重要的观察：路径族在深度方向是密集的，但在“到指定接收深度”这一条件上只有一个解——这正是§\ref{sec:chap04_fast}单调性定理的几何形态，也是二分法可行的直观依据。若把接收器换成海底，则每条声线对应一个不同的水平距离，路径不再唯一确定，这解释了为什么单应答器测距不能把深度当作未知量。
+上述几何关系只说明了单层内的形式，要看出“剖面结构如何决定路径族”，需把全剖面的声线画出来。按式~\eqref{eq:chap04_layer}逐层累加，得到图~\ref{fig:chap04_ray_paths}。图(a)为典型深海剖面下同一深度差、不同初始掠射角的路径族：$\theta_0$由 $4^\circ$ 增至 $31^\circ$，路径由贴近水平的长弧线逐渐转为接近竖直的短弧线，海底（$1\,\mathrm{km}$）在 $0$ 至 $5.1\,\mathrm{km}$ 的水平范围内被逐条截断。加粗的红色曲线是 $H=1.77\,\mathrm{km}$（对应斜距 $R=2\,\mathrm{km}$）的反演解，其 $\theta_0^{*}=25.9^\circ$。该图给出一个反演上重要的观察：路径族在深度方向是密集的，但在“到指定接收深度”这一条件上只有一个解——这正是\S\ref{sec:chap04_monotone}单调性定理的几何形态，也是二分法可行的直观依据。若把接收器换成海底，则每条声线对应一个不同的水平距离，路径不再唯一确定，这解释了为什么单应答器测距不能把深度当作未知量。
 
-图~\ref{fig:chap04_ray_paths}(b)量化了声线弯曲的形态，横轴是声线相对“同深度差的直线弦”的前伸量$\Delta x$。三条曲线的最大前伸分别是 $2.3$、$38.6$、$214\,\mathrm{m}$（对应 $R=1.6$、$3$、$5\,\mathrm{km}$），峰位在 $500$–$550\,\mathrm{m}$ 深度，向表层与声道轴（$1300\,\mathrm{m}$）两侧递减，在接收深度处归零。这一形态须与两个容易混淆的量区分。其一，前伸量不等于路径变长：把三条曲线各自的弧长与弦长相比，超出量只有 $0.008$、$0.36$、$2.40\,\mathrm{m}$，比前伸量小两个量级。原因是硬把一条满足 Snell 定律的弧线与几何弦线作横向比较，前伸量主要反映“弦线在各层中的掠射角不符合 $\cos\theta/s$ 守恒”的累积偏离，而不是弧线本身的冗余长度。其二，等效用弧长除以时延得 $c_{\rm eff}=1511.1$、$1511.4$、$1512.4\,\mathrm{m/s}$，均高于 $1500\,\mathrm{m/s}$ 约 $0.7\%$–$0.8\%$，这正是常声速模型在 $\S\ref{sec:chap04_error}$ 中系统性低估距离（$1.6$–$5\,\mathrm{km}$ 上 $-11.7$ 至 $-38.6\,\mathrm{m}$）的来源：低估量约等于 $R\Delta c/c$，随距离线性增长。故二者不可互相替代——前伸量描述几何形态，$c_{\rm eff}$ 描述时延效应，后者才是误差预算中进入计算的那个量。
+图~\ref{fig:chap04_ray_paths}(b)量化了声线弯曲的形态，横轴是声线相对“同深度差的直线弦”的前伸量$\Delta x$。三条曲线的最大前伸分别是 $1.4$、$10.9$、$29.7\,\mathrm{m}$（对应 $R=1.0$、$1.5$、$2.0\,\mathrm{km}$），峰位在 $400\,\mathrm{m}$ 深度附近，在发射与接收深度两端归零。该例的声速极小值位于 $1300\,\mathrm{m}$，落在接收深度之下，故 $z_a$ 至 $z_b$ 范围内声速单调减小、声线始终朝上弯曲，弯曲量随作用距离增大而累积。这一形态须与两个容易混淆的量区分。其一，前伸量不等于路径变长：把三条曲线各自的弧长与弦长相比，超出量只有 $0.005$、$0.09$、$0.27\,\mathrm{m}$，比前伸量小一个量级以上。原因是硬把一条满足 Snell 定律的弧线与几何弦线作横向比较，前伸量主要反映“弦线在各层中的掠射角不符合 $\cos\theta/s$ 守恒”的累积偏离，而不是弧线本身的冗余长度。其二，等效用弧长除以时延得 $c_{\rm eff}=1517.4$、$1517.6$、$1517.8\,\mathrm{m/s}$，均高于 $1500\,\mathrm{m/s}$ 约 $1.2\%$，这正是常声速模型在\S\ref{sec:chap04_error}中系统性低估距离的来源：低估量约等于 $R\Delta c/c$，随距离线性增长。故二者不可互相替代——前伸量描述几何形态，$c_{\rm eff}$ 描述时延效应，后者才是误差预算中进入计算的那个量。
 
 \begin{figure}[htbp]
  \centering
@@ -184,10 +220,55 @@ $q_i$即第$i$层界面处的掠射角正弦，物理上表示该处声线方向
 
 图~\ref{fig:chap04_ray_paths}由脚本中的 \texttt{ray\_path()} 生成，与 \texttt{forward()} 共用同一套解析式，两条路径的水平位移实测相差小于$10^{-11}\,\mathrm{m}$，故图中画出的路径就是反演所依据的路径，而不是另画一条示意曲线。这一点在核对图与数值时很重要：若二者不一致，图上的路径与实际求得的 $H^{*}$ 就不能相互印证。
 
-\section{快速声线搜索的可行性与二分反演}[Feasibility of Fast Ray Search and Bisection Inversion]
+\subsection{面向快速解算的声速剖面精简}[Profile Simplification for Fast Solving]
+\label{sec:chap04_svp}
+
+式~\eqref{eq:chap04_H}的求和项数等于剖面层数$I$。实测剖面的采样间隔常为米级乃至亚米级，若作用深度为千米级，则$z_a$至$z_b$范围内的层数可达数百至数千，单次正演的计算量随之线性增长。而\S\ref{sec:chap04_bisect}的二分每迭代一次都要重算$T(p)$，一次测距的累计代价约为$I\log_2\left[(\pi/2-\theta_c)/\varepsilon_\theta\right]$次逐层运算。因此缩短单次正演时间的最直接办法是降低$I$，而不是改进二分。
+
+剖面简化要在保持声线精度的前提下用尽量少的折线顶点代替原始采样点。文献采用基于最大距离缩减准则的等间隔控制点搜索方法（distance-minimization-based equal-interval control points searching, DM-EICPS）：在每一轮迭代中于新划定的子区间内寻找距离当前简化折线最远的采样点，将其选为新特征点，未被选中的点留待下一轮；收敛由预设特征点数或简化剖面与原始剖面的均方根误差控制\cite{huangFastRaytracingbasedPrecise2024}。该准则与曲线简化中常用的道格拉斯—普克类方法思路一致，即按几何偏离优先保留特征点；面向声速剖面的精简算法已有专门的改进与评估\cite{ZhaoDiNengShengSuPouMianJingJianYunSuanDeGaiJinDPSuanFaJiQiPingGu2014}。该准则的直观含义是把顶点优先放在剖面曲率大或声速跃变的位置，使简化折线在“最偏离原曲线”的地方被拉回。对本文的应用而言，还需补充一条约束：简化后的剖面不得引入虚假的零梯度层或抹去真实的声速极小值点，因为前者会触发式~\eqref{eq:chap04_T0}的分支、后者会改变声线分支结构。
+
+简化带来的收益与代价都可量化。收益是单次正演的逐层运算次数由$I$降至特征点数$I_s$，测距总耗时近似按$I_s/I$比例下降；代价是简化剖面与原始剖面存在偏差，该偏差经正演传递为传播时延偏差，最终体现为距离偏差。需要强调的是，评价简化效果应使用距离偏差而非文献中的定位精度指标——后者混合了水平面几何与多节点冗余的影响，与本章的单对测距不是同一口径。
+
+图~\ref{fig:chap04_svp}给出两组结果。左栏(a)为几何形态：原始剖面取 $z_a$ 至 $z_b$、1 m 采样间隔的 940 层剖面，含米级声速细结构，取本文采用的 $I_s=30$ 与 $I_s=60$ 两组折线。全深范围内三条曲线基本重合，差别集中在局部放大的 150--320 m 段——$I_s=60$ 的折线保留了该段的起伏轮廓，$I_s=30$ 则把这些起伏平滑掉，只在拐折处留下一个顶点。这一形态说明剖面简化的实质是“削掉细结构、保留主轮廓”，也说明$I_s$的取值应按细结构的空间尺度而不是按总层数来定。图~\ref{fig:chap04_svp} 的 (b) 栏把简化代价落到距离上：在 $0.1$--$1.0\,\mathrm{km}$ 水平距离范围内对 18 个距离点求距离偏差的均方根，$I_s=6$ 时为 2.59 m，$I_s\ge10$ 后整体进入米级以下，$I_s=30$ 时为 0.13 m。
+
+\begin{figure}[htbp]
+ \centering
+ \includegraphics[width=0.98\linewidth]{sim_svp.pdf}
+ \caption[剖面简化的几何形态与距离偏差]{剖面简化的几何形态与距离偏差}
+ \label{fig:chap04_svp}
+\end{figure}
+
+图~\ref{fig:chap04_svp} 的 (b) 栏有两个特征需要在取值时注意。其一，曲线总体随$I_s$下降，但不严格单调：$I_s=16$ 与 $I_s=20$ 处的偏差反而高于 $I_s=12$，$I_s=30$ 处也高于 $I_s=40$。原因在于 DM-EICPS 每轮的选点取决于上一轮已选顶点构成的折线，$I_s$ 增大后新顶点可能落在细结构的另一侧，使残差在局部重新分配；这是贪心选点的固有性质，不是实现错误。其二，偏差进入 0.1 m 量级后已小于时延抖动对应的距离不确定度，继续增大$I_s$换取精度没有实际意义。据此本文避开局部高点、取处于稳定区的 $I_s=30$，其简化代价为 0.13 m，与第 5 章平台的距离分辨能力相比可以忽略；若换用别的剖面，应重跑本节脚本按同样口径重新确定$I_s$。
+
+简化效果的完整对比项如表~\ref{tab:chap04_svp_simplify}所示。表中数值取自图~\ref{fig:chap04_svp}的同一组算例，剖面为 1 m 采样的 940 层剖面、$H$ 取 $0.1$--$1.0\,\mathrm{km}$、$I_s=30$；实测剖面替换后，层数、运算次数与偏差均须重算，耗时一项还须计入目标平台的实测指令周期。
+
+\begin{table}[htbp]
+ \bicaption[tab:chap04_svp_simplify]{}{声速剖面的简化代价（典型剖面算例）}{Tab.}{Cost and bias of sound-speed profile simplification}
+ \vspace{0.5em}\centering\wuhao
+ \begin{tabularx}{\linewidth}{@{}l c c X@{}}
+ \toprule[1.5pt]
+ 对比项 & 符号 & 取值 & 说明\\
+ \midrule[1pt]
+ 原始剖面层数 & $I$ & 940 & 采样间隔 1 m、$z_a$ 至 $z_b$\\
+ 简化特征点数 & $I_s$ & 30 & 由最大距离缩减准则确定，取稳定区\\
+ 单次正演逐层运算次数 & $N_{\rm mac}$ & $30\times$ & 相对简化前的同一常数倍数\\
+ 二分迭代次数 & $j$ & 21 & 时延容差 $1\,\mu\mathrm{s}$ 下实测\\
+ 简化引起的距离偏差 RMS & $\sigma_{\delta R}$ & 0.13 m & $0.1$--$1.0\,\mathrm{km}$ 上的均方根\\
+ $I_s=40$ 时的距离偏差 RMS & $\sigma_{\delta R}^{*}$ & 0.10 m & 特征点数加密的参照\\
+ \bottomrule[1.5pt]
+ \end{tabularx}
+\end{table}
+
+表~\ref{tab:chap04_svp_simplify}中的距离偏差须与原始剖面全分层的结果逐点作差得到，而不是与常声速结果比较——后者会把声线修正的整体收益与简化的局部代价混在一起，无法判断简化本身是否可接受。上表的耗时一栏未列，因为其取决于目标平台的指令周期。
+
+
+\section{面向甲板端解算的快速迭代射线追踪测距算法}[Deck-Side Fast Iterative Ray-Tracing Ranging Algorithm]
 \label{sec:chap04_fast}
 
-\subsection{单调性与唯一性}
+本节是本章的核心。在\S\ref{sec:chap04_forward}给出的正演模型下，把“由观测时延反演本征声线”组织为三步：先证明传播时间与水平距离关于初始掠射角单调，为二分搜索提供唯一性依据；再以二分法反解初始掠射角并合成几何斜距；最后检验目标深度不确定度对输出的影响。
+
+\subsection{传播时间与水平距离关于初始掠射角的单调性}[Monotonicity of Propagation Time and Horizontal Distance]
+\label{sec:chap04_monotone}
 
 \begin{lemma}[（弯曲方向）]
 \label{lem:chap04_bending}
@@ -221,9 +302,9 @@ $R_i$随$|g_i|$增大而减小，即梯度越陡声线弯得越快；$g_i\to0$�
 任取两个初始掠射角$\theta_{1,0}>\theta_{2,0}$。在第$i$层的微元上，水平位移与层厚的关系为$\Delta h=\Delta d\cot\theta$；因$\cot\theta$在$(0,\pi/2)$内单调递减，故在第一层有$\Delta h_{1,1}<\Delta h_{2,1}$。由式~\eqref{eq:chap04_pq}得$\cos\theta_{1,i}/\cos\theta_{2,i}=\cos\theta_{1,0}/\cos\theta_{2,0}>1$，即$\cos\theta_{1,i}>\cos\theta_{2,i}$，从而$\theta_{1,i}<\theta_{2,i}$在每一层界处保持。逐层递推得$\Delta h_{1,i}<\Delta h_{2,i}$对全部$i$成立，累加得$H(\theta_{1,0})<H(\theta_{2,0})$。同理，因$1/\sin\theta$随$\theta$递减，有$\Delta t_{1,i}<\Delta t_{2,i}$，累加得$T(\theta_{1,0})<T(\theta_{2,0})$。
 \end{proof}
 
-定理~\ref{thm:chap04_monotone}的完整证明在文献中以积分形式给出\cite{huangFastRaytracingbasedPrecise2024}，此处只保留其推理主线，因为本章真正需要的是结论本身：单调性保证“时间残差的根”唯一，从而使二分法不仅收敛，而且收敛到唯一解。若剖面存在转向点或多分支声线，单调性不再成立，此时应把搜索限制在首达径对应的那一支内，否则二分可能收敛到错误的声线分支。
+定理~\ref{thm:chap04_monotone}的完整证明在文献中以积分形式给出\cite{huangFastRaytracingbasedPrecise2024}，此处只保留其推理主线，因为本章真正需要的是结论本身：单调性保证“时间残差的根”唯一，从而使二分法不仅收敛，而且收敛到唯一解。若剖面存在转向点或多分支声线，单调性不再成立，此时应把搜索限制在首达径对应的那一支内，否则二分可能收敛到错误的声线分支。同步检测模块锁定的是能量最强或最先到达的直达本征声线（首达径），\S\ref{sec:chap04_first_arrival}的门限判据已把反演搜索角限定在直达声线对应的掠射角范围内，故可避免落入反射径的多值区间。
 
-定理~\ref{thm:chap04_monotone}的数值体现在图~\ref{fig:chap04_monotone}。三种剖面下$T$与$H$都随$\theta_0$单调下降，且下降在 $\theta_0<20^\circ$ 的陡区尤为明显：常声速剖面下 $\theta_0$ 由 $3^\circ$ 增到 $10^\circ$，单程时延由 19.11 s 降到 5.76 s；此后曲线逐渐平缓，$\theta_0\to90^\circ$ 时趋于下界 $T\to(z_b-z_a)/s_0=1.0\,\mathrm{s}$。三种曲线的形状一致而绝对数值不同：常声速剖面在 $\theta_0=20^\circ$ 处的水平距离为 4.12 km，典型深海剖面为 3.48 km，差出的 0.64 km 正是声线弯曲修正所要刻画的量。
+定理~\ref{thm:chap04_monotone}的数值体现在图~\ref{fig:chap04_monotone}。三种剖面下$T$与$H$都随$\theta_0$单调下降，且下降在 $\theta_0<20^\circ$ 的陡区尤为明显：典型剖面下 $\theta_0$ 由 $3^\circ$ 增到 $10^\circ$，单程时延由 3.46 s 降到 2.45 s；此后曲线逐渐平缓，$\theta_0\to90^\circ$ 时趋于下界 $T\to(z_b-z_a)/s_0=0.61\,\mathrm{s}$。三种曲线的形状一致而绝对数值不同：常声速剖面在 $\theta_0=20^\circ$ 处的水平距离为 2.58 km，典型剖面为 2.24 km，差出的 0.34 km 正是声线弯曲修正所要刻画的量。
 
 \begin{figure}[htbp]
  \centering
@@ -232,9 +313,10 @@ $R_i$随$|g_i|$增大而减小，即梯度越陡声线弯得越快；$g_i\to0$�
  \label{fig:chap04_monotone}
 \end{figure}
 
-图~\ref{fig:chap04_monotone}同时给出两条与使用有关的信息。其一，曲线在 $\theta_0$ 接近 $\pi/2$ 处斜率趋于零，时延对角度不再敏感，这一段不宜作为反演区间，这也是二分上界取 $\pi/2-\epsilon_\theta$ 的原因。其二，同一时延下常声速剖面给出的 $H$ 最大，若忽略声线弯曲而按直线估算，距离必然偏大，偏差随作用距离增加而累积。本节各图的几何条件统一取 $z_a=10\,\mathrm{m}$、$z_b=1510\,\mathrm{m}$。
+图~\ref{fig:chap04_monotone}同时给出两条与使用有关的信息。其一，曲线在 $\theta_0$ 接近 $\pi/2$ 处斜率趋于零，时延对角度不再敏感，这一段不宜作为反演区间，这也是二分上界取 $\pi/2-\epsilon_\theta$ 的原因。其二，同一时延下常声速剖面给出的 $H$ 最大，若忽略声线弯曲而按直线估算，距离必然偏大，偏差随作用距离增加而累积。本节各图的几何条件统一取 $z_a=10\,\mathrm{m}$、$z_b=950\,\mathrm{m}$。
 
-\subsection{二分反演与可解性判据}
+\subsection{基于二分搜索的本征声线快速反演与斜距解算流程}[Bisection-Based Fast Inversion and Slant-Range Solving Procedure]
+\label{sec:chap04_bisect}
 
 记时间残差$e(\theta_0)=T(\theta_0)-\hat{\tau}_{\rm prop}$。由定理~\ref{thm:chap04_monotone}，$e$在$[\theta_c,\pi/2)$上单调递减。取初始区间$\theta_{\rm L}^{(0)}=\theta_c$、$\theta_{\rm U}^{(0)}=\pi/2-\epsilon_\theta$（$\epsilon_\theta$为避免$\theta_0$取到$\pi/2$时$p\to0$引起数值问题的微小量），迭代为
 \begin{equation}
@@ -247,7 +329,7 @@ $R_i$随$|g_i|$增大而减小，即梯度越陡声线弯得越快；$g_i\to0$�
 \end{equation}
 并按$e$的符号同步更新$\theta_{\rm L}$或$\theta_{\rm U}$。终止条件为$|e(\theta_0^{(j)})|<\varepsilon_t$或$j>J_{\max}$，前者给出满足容差的解，后者给出“未收敛”标志。与遍历搜索相比，二分的调用次数为$O(\log_2\left[(\pi/2-\theta_c)/\varepsilon_\theta\right])$，在典型容差下不超过二十余次，这是本章“快速”二字的第一个来源；第二个来源是剖面简化减少$I$，见\S\ref{sec:chap04_svp}。
 
-图~\ref{fig:chap04_bisect}给出上述迭代的实际收敛过程。取典型深海剖面、$R=3\,\mathrm{km}$，以时延容差 $\varepsilon_t=1\,\mu\mathrm{s}$ 终止，共迭代 22 次，时间残差由首次的 0.61 s 降至 $7\times10^{-3}\,\mu\mathrm{s}$，最终角度为 $27.56^\circ$。曲线在奇偶次迭代间略有起伏，是二分取中值时区间端点交替充当边界所致，不影响整体单调收敛。22 次与$O(\log_2[(\pi/2-\theta_c)/\varepsilon_\theta])$的量级相符：可搜索区间宽度约 $90^\circ$，按容差折算所需的角度分辨率约为区间宽度的 $10^{-6}$ 量级，对应约 20 次迭代。
+图~\ref{fig:chap04_bisect}给出上述迭代的实际收敛过程。取典型剖面、$R=2\,\mathrm{km}$，以时延容差 $\varepsilon_t=1\,\mu\mathrm{s}$ 终止，共迭代 20 次，时间残差由首次的 0.46 s 降至 $0.33\,\mu\mathrm{s}$，最终角度为 $25.88^\circ$。曲线在奇偶次迭代间略有起伏，是二分取中值时区间端点交替充当边界所致，不影响整体单调收敛。20 次与$O(\log_2[(\pi/2-\theta_c)/\varepsilon_\theta])$的量级相符：可搜索区间宽度约 $90^\circ$，按容差折算所需的角度分辨率约为区间宽度的 $10^{-6}$ 量级，对应约 20 次迭代。
 
 \begin{figure}[htbp]
  \centering
@@ -261,7 +343,16 @@ $R_i$随$|g_i|$增大而减小，即梯度越陡声线弯得越快；$g_i\to0$�
  T\!\left(\frac{\pi}{2}\right)\le\hat{\tau}_{\rm prop}\le T(\theta_c).
 \label{eq:chap04_solvable}
 \end{equation}
-左端对应水平出射（$\theta_0\to\pi/2$），是给定剖面下可能的最短传播时间；右端对应掠射角取下界$\theta_c$，是最长传播时间（若剖面存在转向点，右端应按首达径分支的可达上界取值）。若观测时延落在区间之外，说明输入条件与剖面不自洽，可能的原因包括首达径误判、处理延时标定偏大、深度值错误或剖面与实测海域不符。此时算法应输出不可解标志并附上越界方向与越界量，供上层判断是重测还是换用备用剖面，而不得把观测时延强行截断到区间端点后继续求解——那样得到的距离看似正常，实则无意义。
+左端对应水平出射（$\theta_0\to\pi/2$），是给定剖面下可能的最短传播时间；右端对应掠射角取下界$\theta_c$，是最长传播时间（若剖面存在转向点，右端应按首达径分支的可达上界取值）。若观测时延落在区间之外，说明输入条件与剖面不自洽，可能的原因包括首达径误判、处理延时标定偏大、深度值错误或剖面与实测海域不符。此时算法应输出不可解标志并附上越界方向与越界量，供上层判断是重测还是换用备用剖面；将观测时延强行截断到区间端点后求解，虽能得到看似正常的距离，却已失去物理意义。
+
+求得$\theta_0^{*}$后，代入式~\eqref{eq:chap04_H}得水平距离$H^{*}=H(p^{*})$，再与深度差合成几何斜距
+\begin{equation}
+ R=\sqrt{\left(H^{*}\right)^{2}+\left(\Delta z\right)^{2}},
+\label{eq:chap04_R}
+\end{equation}
+其中$\Delta z=z_b-z_a$、$p^{*}=\cos\theta_0^{*}/s_0$。式~\eqref{eq:chap04_R}即为本章的距离输出。反演链的每一步都是一对一映射：$\hat{\tau}_{\rm prop}\to\theta_0^{*}$由单调性保证唯一，$\theta_0^{*}\to H^{*}$由式~\eqref{eq:chap04_H}直接算出，$H^{*}\to R$由勾股关系闭合。因此在本章设定的输入条件下，距离解唯一，不存在多解问题。
+
+上述唯一性依赖于深度已知这一条件。若$z_b$未知，则式~\eqref{eq:chap04_R}含两个未知量（$\theta_0$与$z_b$）而只有一个观测$\hat{\tau}_{\rm prop}$，方程数少于未知数，解为一维流形而非单点。文献对此给出的处理是迭代声线追踪三维定位（iterative ray tracing 3D underwater localization, IRTUL）：引入多个参考节点提供的水平距离观测，把问题转为水平面内的超定方程组，再以外层迭代调整深度估计\cite{huangFastRaytracingbasedPrecise2024}。本系统只有一台应答器，水平面内没有冗余观测，故不能照搬该结构；替代办法是把$z_b$作为带不确定度的已知量输入，并把其不确定度传入距离结果，这正是\S\ref{sec:chap04_sens}敏感度分析的目的。
 
 \begin{figure}[htbp]
  \centering
@@ -272,56 +363,7 @@ $R_i$随$|g_i|$增大而减小，即梯度越陡声线弯得越快；$g_i\to0$�
  \label{fig:chap04_flow}
 \end{figure}
 
-图~\ref{fig:chap04_flow}给出完整流程：主链自上而下依次为输入、分层离散、可解性判定、二分迭代、距离合成与输出。图中把“不可解”画成一条与正常输出并列的显式出口，而不是让流程在判定失败时静默回退到常声速结果，原因在于后者的输出形态与成功解完全相同，会掩盖工况失配，使误差分析失去依据；二分未收敛则沿右侧回路继续迭代，同样不进入输出。
-
-\section{近似深度条件下的距离反演}[Distance Inversion with Approximate Depth]
-\label{sec:chap04_inversion}
-
-设两端深度为$z_a$（甲板单元换能器）与$z_b$（水下机），深度差$\Delta z=z_b-z_a$。由\S\ref{sec:chap04_fast}求得$\theta_0^{*}$后，代入式~\eqref{eq:chap04_H}得水平距离$H^{*}=H(p^{*})$，再与深度差合成斜距
-\begin{equation}
- R=\sqrt{\left(H^{*}\right)^{2}+\left(\Delta z\right)^{2}},
-\label{eq:chap04_R}
-\end{equation}
-其中$p^{*}=\cos\theta_0^{*}/s_0$。式~\eqref{eq:chap04_R}即为本章的距离输出。反演链的每一步都是一对一映射：$\hat{\tau}_{\rm prop}\to\theta_0^{*}$由单调性保证唯一，$\theta_0^{*}\to H^{*}$由式~\eqref{eq:chap04_H}直接算出，$H^{*}\to R$由勾股关系闭合。因此在本章设定的输入条件下，距离解唯一，不存在多解问题。
-
-上述唯一性依赖于深度已知这一条件。若$z_b$未知，则式~\eqref{eq:chap04_R}含两个未知量（$\theta_0$与$z_b$）而只有一个观测$\hat{\tau}_{\rm prop}$，方程数少于未知数，解为一维流形而非单点。文献对此给出的处理是迭代声线追踪三维定位（iterative ray tracing 3D underwater localization, IRTUL）：引入多个参考节点提供的水平距离观测，把问题转为水平面内的超定方程组，再以外层迭代调整深度估计\cite{huangFastRaytracingbasedPrecise2024}。本系统只有一台应答器，水平面内没有冗余观测，故不能照搬该结构；替代办法是把$z_b$作为带不确定度的已知量输入，并把其不确定度传入距离结果，这正是下文敏感度分析的目的。就此而言，“不依赖目标深度直接输入”在本章应理解为“不把深度作为待反演量”，而非“完全不使用深度信息”。
-
-\subsection{深度不确定度的影响}
-
-为考察深度误差对距离输出的影响，对式~\eqref{eq:chap04_R}求$z_b$的偏导。注意$H^{*}$本身依赖于$z_b$（因为二分的目标时延对应的是从$z_a$到$z_b$的传播，改变$z_b$会改变正演时延的值域与解），故
-\begin{equation}
- \frac{\partial R}{\partial z_b}
- =\frac{\Delta z}{R}+\frac{H^{*}}{R}\cdot\frac{\partial H^{*}}{\partial z_b},
-\label{eq:chap04_sens}
-\end{equation}
-第一项来自几何合成，第二项来自声线正演。由于$H$的解析式~\eqref{eq:chap04_H}对$z_b$没有闭式偏导（$z_b$进入的是累加层数$I$与最后一层的截断位置），第二项宜用中心差分数值求得：取$z_b\pm\delta z$分别重跑一次反演，得$H^{*}(z_b+\delta z)$与$H^{*}(z_b-\delta z)$，以$\left[H^{*}(z_b+\delta z)-H^{*}(z_b-\delta z)\right]/(2\delta z)$近似。据此，深度不确定度$\delta z_b$引起的距离不确定度为
-\begin{equation}
- \delta R\approx\left|\frac{\partial R}{\partial z_b}\right|\delta z_b .
-\label{eq:chap04_sens_num}
-\end{equation}
-式~\eqref{eq:chap04_sens_num}与式~\eqref{eq:chap04_budget}的分工是：后者处理时间域误差，前者处理几何域误差，两者在误差预算中分别列出，不合并为一项“总误差”。
-
-点估计加敏感度只在$\delta z_b$较小时成立。当深度不确定度较大时，改用区间形式更稳妥：在$[z_b-\delta z_b,\,z_b+\delta z_b]$上以固定步长扫掠，每次重跑反演，得到距离的取值集合，取其最小与最大值为
-\begin{equation}
- R\in\left[R_{\min},R_{\max}\right],
-\label{eq:chap04_interval}
-\end{equation}
-并同时报告区间宽度$R_{\max}-R_{\min}$。区间宽度是判断“深度精度是否够用”的直接依据：若宽度已超出任务允许的距离误差，则提高声线模型精度或改进剖面简化都无济于事，必须先提高深度测量精度。反之，若区间宽度远小于其他误差项的贡献，说明深度不确定度不是瓶颈，可不必为深度传感器追加成本。这一判据把“是否需要更准的深度”从主观判断变成可计算的问题。
-
-图~\ref{fig:chap04_depth_interval}给出该判据在典型深海剖面、$R=3\,\mathrm{km}$ 下的数值形态。两条曲线必须分开读。水平距离的区间宽度随$\delta z_b$线性增长，$\delta z_b=10\,\mathrm{m}$ 时已达 11.9 m，$30\,\mathrm{m}$ 时为 35.4 m——深度每差 1 m，水平距离约差 1.2 m，这是单应答器条件下深度误差最直接的传播途径。斜距的区间宽度则平缓得多，同一范围内由 0.03 m 增至 0.65 m。两者的差异源于几何：时分固定时，深度增加会使声线弧度变平、水平距离减小，弧长近似守恒，故斜距大体不变而水平距离显著改变。
-
-\begin{figure}[htbp]
- \centering
- \includegraphics[width=0.55\linewidth]{sim_depth_interval.pdf}
- \caption[深度不确定度引起的距离区间宽度]{深度不确定度引起的距离区间宽度}
- \label{fig:chap04_depth_interval}
-\end{figure}
-
-这一结果为深度精度的取舍提供了分工依据。若任务目标是斜距（释放器场景的典型需求），则深度传感器 10 m 量级的精度已足以把深度引入的误差压到 1 m 以下，无须为高精度深度计追加成本；若任务目标需要水平距离或位置，则同一精度下将产生十余米的误差，此时必须先提高深度精度，仅靠改进声线模型无法弥补。两种目标下的结论相反，故报告距离时必须同时注明是斜距还是水平距离，不可只写“距离”。
-
-\subsection{算法流程}
-
-综合\S\ref{sec:chap04_forward}至本节的内容，快速声线测距的完整步骤如算法~\ref{alg:chap04_range}所示。算法把可解性判定放在二分之前而非之后，是因为越界工况下二分虽然仍能“收敛”到区间端点，但该端点不是方程的解；先判后算可以避免把端点值当作有效解输出。
+图~\ref{fig:chap04_flow}给出完整流程：主链自上而下依次为输入、分层离散、可解性判定、二分迭代、距离合成与输出。图中把“不可解”画成一条与正常输出并列的显式出口，而不让流程在判定失败时静默回退到常声速结果，是为了避免后者与成功解的输出形态完全相同而掩盖工况失配；二分未收敛则沿右侧回路继续迭代，同样不进入输出。综合\S\ref{sec:chap04_forward_model}至本节的内容，快速声线测距的完整步骤如算法~\ref{alg:chap04_range}所示。算法把可解性判定放在二分之前而非之后，是因为越界工况下二分虽然仍能“收敛”到区间端点，但该端点不是方程的解；先判后算可以避免把端点值当作有效解输出。
 
 \begin{algorithm}[htbp]
  \SetKwInOut{KwIn}{输入}
@@ -358,81 +400,76 @@ $R_i$随$|g_i|$增大而减小，即梯度越陡声线弯得越快；$g_i\to0$�
  \KwRet{$R,\theta_0^{*},e_{\min},j,f$}\;
 \end{algorithm}
 
-\section{声速剖面的分层简化}[Layered Simplification of Sound-Speed Profile]
-\label{sec:chap04_svp}
+\FloatBarrier
 
-式~\eqref{eq:chap04_H}的求和项数等于剖面层数$I$。实测剖面的采样间隔常为米级乃至亚米级，若水深三千米，则$I$可达数千，单次正演的计算量随之线性增长。而\S\ref{sec:chap04_fast}的二分每迭代一次都要重算$T(p)$，一次测距的累计代价约为$I\log_2\left[(\pi/2-\theta_c)/\varepsilon_\theta\right]$次逐层运算。因此缩短单次正演时间的最直接办法是降低$I$，而不是改进二分。
+\subsection{目标深度不确定度对斜距与水平距离的敏感度}[Sensitivity of Slant and Horizontal Distance to Target-Depth Uncertainty]
+\label{sec:chap04_sens}
 
-剖面简化要在保持声线精度的前提下用尽量少的折线顶点代替原始采样点。文献采用基于最大距离缩减准则的等间隔控制点搜索方法（distance-minimization-based equal-interval control points searching, DM-EICPS）：在每一轮迭代中于新划定的子区间内寻找距离当前简化折线最远的采样点，将其选为新特征点，未被选中的点留待下一轮；收敛由预设特征点数或简化剖面与原始剖面的均方根误差控制\cite{huangFastRaytracingbasedPrecise2024}。该准则与曲线简化中常用的道格拉斯—普克类方法思路一致，即按几何偏离优先保留特征点；面向声速剖面的精简算法已有专门的改进与评估\cite{ZhaoDiNengShengSuPouMianJingJianYunSuanDeGaiJinDPSuanFaJiQiPingGu2014}。该准则的直观含义是把顶点优先放在剖面曲率大或声速跃变的位置，使简化折线在“最偏离原曲线”的地方被拉回。对本文的应用而言，还需补充一条约束：简化后的剖面不得引入虚假的零梯度层或抹去真实的声道轴，因为前者会触发式~\eqref{eq:chap04_T0}的分支、后者会改变声线分支结构。
+为考察深度误差对距离输出的影响，对式~\eqref{eq:chap04_R}求$z_b$的偏导。注意$H^{*}$本身依赖于$z_b$（因为二分的目标时延对应的是从$z_a$到$z_b$的传播，改变$z_b$会改变正演时延的值域与解），故
+\begin{equation}
+ \frac{\partial R}{\partial z_b}
+ =\frac{\Delta z}{R}+\frac{H^{*}}{R}\cdot\frac{\partial H^{*}}{\partial z_b},
+\label{eq:chap04_sens}
+\end{equation}
+第一项来自几何合成，第二项来自声线正演。由于$H$的解析式~\eqref{eq:chap04_H}对$z_b$没有闭式偏导（$z_b$进入的是累加层数$I$与最后一层的截断位置），第二项宜用中心差分数值求得：取$z_b\pm\delta z$分别重跑一次反演，得$H^{*}(z_b+\delta z)$与$H^{*}(z_b-\delta z)$，以$\left[H^{*}(z_b+\delta z)-H^{*}(z_b-\delta z)\right]/(2\delta z)$近似。据此，深度不确定度$\delta z_b$引起的距离不确定度为
+\begin{equation}
+ \delta R\approx\left|\frac{\partial R}{\partial z_b}\right|\delta z_b .
+\label{eq:chap04_sens_num}
+\end{equation}
+式~\eqref{eq:chap04_sens_num}与式~\eqref{eq:chap04_budget}的分工是：后者处理时间域误差，前者处理几何域误差，两者在误差预算中分别列出，不合并为一项“总误差”。
 
-简化带来的收益与代价都可量化。收益是单次正演的逐层运算次数由$I$降至特征点数$I_s$，测距总耗时近似按$I_s/I$比例下降；代价是简化剖面与原始剖面存在偏差，该偏差经正演传递为传播时延偏差，最终体现为距离偏差。需要强调的是，评价简化效果应使用距离偏差而非文献中的定位精度指标——后者混合了水平面几何与多节点冗余的影响，与本章的单对测距不是同一口径。图~\ref{fig:chap04_svp}给出两组结果。左栏(a)为几何形态：原始剖面为 1 m 采样间隔的 3000 层剖面，含米级声速细结构，取 $I_s=20$ 与 $I_s=60$ 两组折线。全深范围内三条曲线基本重合，差别集中在局部放大的 1180--1330 m 段——$I_s=60$ 的折线保留了该段的起伏轮廓，$I_s=20$ 则把这些起伏平滑掉，只在拐折处留下一个顶点。这一形态说明剖面简化的实质是“削掉细结构、保留主轮廓”，也说明$I_s$的取值应按细结构的空间尺度而不是按总层数来定。图~\ref{fig:chap04_svp} 的 (b) 栏把简化代价落到距离上：在 $3.2$--$5.2\,\mathrm{km}$ 斜距范围内对 18 个距离点求距离偏差的均方根，$I_s$ 由 6 增至 120 时该值由 0.49 m 降至 0.006 m。
+点估计加敏感度只在$\delta z_b$较小时成立。当深度不确定度较大时，改用区间形式更稳妥：在$[z_b-\delta z_b,\,z_b+\delta z_b]$上以固定步长扫掠，每次重跑反演，得到距离的取值集合，取其最小与最大值为
+\begin{equation}
+ R\in\left[R_{\min},R_{\max}\right],
+\label{eq:chap04_interval}
+\end{equation}
+并同时报告区间宽度$R_{\max}-R_{\min}$。区间宽度是判断“深度精度是否够用”的直接依据：若宽度已超出任务允许的距离误差，则提高声线模型精度或改进剖面简化都无济于事，必须先提高深度测量精度。反之，若区间宽度远小于其他误差项的贡献，说明深度不确定度不是瓶颈，可不必为深度传感器追加成本。这一判据把“是否需要更准的深度”从主观判断变成可计算的问题。
+
+图~\ref{fig:chap04_depth_interval}给出该判据在典型剖面、$R=2\,\mathrm{km}$ 下的数值形态。两条曲线必须分开读。水平距离的区间宽度随$\delta z_b$线性增长，$\delta z_b=10\,\mathrm{m}$ 时已达 11.1 m，$30\,\mathrm{m}$ 时为 33.5 m——深度每差 1 m，水平距离约差 1.1 m，这是单应答器条件下深度误差最直接的传播途径。斜距的区间宽度则平缓得多，在整个扫掠范围内不超过 1.4 m。两者的差异源于几何：时分固定时，深度增加会使声线弧度变平、水平距离减小，弧长近似守恒，故斜距大体不变而水平距离显著改变。
 
 \begin{figure}[htbp]
  \centering
- \includegraphics[width=0.98\linewidth]{sim_svp.pdf}
- \caption[剖面简化的几何形态与距离偏差]{剖面简化的几何形态与距离偏差}
- \label{fig:chap04_svp}
+ \includegraphics[width=0.55\linewidth]{sim_depth_interval.pdf}
+ \caption[深度不确定度引起的距离区间宽度]{深度不确定度引起的距离区间宽度}
+ \label{fig:chap04_depth_interval}
 \end{figure}
 
-图~\ref{fig:chap04_svp} 的 (b) 栏有两个特征需要在取值时注意。其一，曲线总体随$I_s$下降，但不严格单调：$I_s=16$ 与 $I_s=20$ 处的偏差反而略高于 $I_s=12$。原因在于 DM-EICPS 每轮的选点取决于上一轮已选顶点构成的折线，$I_s$ 增大后新顶点可能落在细结构的另一侧，使残差在局部重新分配；这是贪心选点的固有性质，不是实现错误。其二，偏差进入 0.1 m 量级后已远小于时延抖动对应的距离不确定度，继续增大$I_s$换取精度没有实际意义。据此本文取 $I_s=20$，其简化代价在 0.3 m 以内，与第 5 章平台的距离分辨能力相比可以忽略；若换用别的剖面，应重跑本节脚本按同样口径重新确定$I_s$，不能直接沿用 20 这个数值。
+这一结果为深度精度的取舍提供了分工依据。若任务目标是斜距（释放器场景的典型需求），则深度传感器 10 m 量级的精度已足以把深度引入的误差压到 1 m 以下，无须为高精度深度计追加成本；若任务目标需要水平距离或位置，则同一精度下将产生十余米的误差，此时必须先提高深度精度，仅靠改进声线模型无法弥补。两种目标下的结论相反，故报告距离时必须同时注明是斜距还是水平距离，不可只写“距离”。
 
-简化效果的完整对比项如表~\ref{tab:chap04_svp_simplify}所示。表中数值取自图~\ref{fig:chap04_svp}的同一组算例，剖面为 1 m 采样的 3000 层剖面、$R$ 取 $3.2$--$5.2\,\mathrm{km}$、$I_s=20$；实测剖面替换后，层数、运算次数与偏差均须重算，耗时一项还须计入目标平台的实测指令周期。
+\FloatBarrier
 
-\begin{table}[htbp]
- \bicaption[tab:chap04_svp_simplify]{}{声速剖面的简化代价（典型剖面算例）}{Tab.}{Cost and bias of sound-speed profile simplification}
- \vspace{0.5em}\centering\wuhao
- \begin{tabularx}{\linewidth}{@{}l c c X@{}}
- \toprule[1.5pt]
- 对比项 & 符号 & 取值 & 说明\\
- \midrule[1pt]
- 原始剖面层数 & $I$ & 3000 & 采样间隔 1 m、水深 3 km\\
- 简化特征点数 & $I_s$ & 20 & 由最大距离缩减准则确定\\
- 单次正演逐层运算次数 & $N_{\rm mac}$ & $20\times$ & 相对简化前的同一常数倍数\\
- 二分迭代次数 & $j$ & 22 & 时延容差 $1\,\mu\mathrm{s}$ 下实测\\
- 简化引起的距离偏差 RMS & $\sigma_{\delta R}$ & 0.28 m & $3.2$--$5.2\,\mathrm{km}$ 上的均方根\\
- $I_s=120$ 时的距离偏差 RMS & $\sigma_{\delta R}^{*}$ & 0.006 m & 特征点数加密的上限参照\\
- \bottomrule[1.5pt]
- \end{tabularx}
-\end{table}
-
-表~\ref{tab:chap04_svp_simplify}中的距离偏差须与原始剖面全分层的结果逐点作差得到，而不是与常声速结果比较——后者会把声线修正的整体收益与简化的局部代价混在一起，无法判断简化本身是否可接受。上表的耗时一栏未列，因为它取决于目标平台的指令周期，须由第 5 章的实测数据填入，不能由纯数值仿真给出。
-
-\subsection{二分迭代次数与运算量}
-\label{sec:chap04_cost}
-
-\S\ref{sec:chap04_fast}给出的$O(\log_2[(\pi/2-\theta_c)/\varepsilon_\theta])$只是量级估计，工程上还需知道常数项。把角度分辨率写成时延分辨率的函数：由正演量对角的单调性，
-\begin{equation}
- \varepsilon_\theta=\frac{\varepsilon_t}{\left|\partial T/\partial\theta_0\right|},
-\label{eq:chap04_eps_theta}
-\end{equation}
-其中分母在解点处取值。该式把“时延容差”与“角度网格间隔”联系起来，从而使二分迭代次数与遍历搜索的网格数可以在同一口径下比较。据此，一次测距的逐层运算次数为
-\begin{equation}
- N_{\rm op}\approx I_s\cdot
- \begin{cases}
-  \dfrac{\pi/2-\theta_c}{\varepsilon_\theta}, & \text{遍历搜索},\\[8pt]
-  \left\lceil\log_2\dfrac{\pi/2-\theta_c}{\varepsilon_\theta}\right\rceil, & \text{二分搜索},
- \end{cases}
-\label{eq:chap04_ops}
-\end{equation}
-前者随容差线性增长，后者只随容差的对数增长，这是\S\ref{sec:chap04_fast}所称“快速”的定量含义。
-
-\begin{figure}[htbp]
- \centering
- \includegraphics[width=0.98\linewidth]{sim_efficiency.pdf}
- \caption[二分迭代次数与单次测距运算量]{二分迭代次数与单次测距运算量}
- \label{fig:chap04_efficiency}
-\end{figure}
-
-图~\ref{fig:chap04_efficiency}(a)给出式~\eqref{eq:chap04_ops}的实测形态。解点取典型深海剖面、$R=3\,\mathrm{km}$，得$\theta_0^{*}=27.6^\circ$、$|\partial T/\partial\theta_0|=3.12\,\mathrm{s/rad}$，故$1\,\mu\mathrm{s}$的时延容差对应$3.2\times10^{-7}\,\mathrm{rad}$的角度间隔，可搜索区间内约需$4.9\times10^6$个角度取值。遍历搜索需在每层取$4.9\times10^6$个角度，二分只需 21 次；容差放宽到$100\,\mu\mathrm{s}$时为 13 次，收紧到$0.1\,\mu\mathrm{s}$时为 23 次——容差变化四个数量级，迭代次数只变化 12 次，与$\log_2$的斜率一致。实测曲线与理论式在$10\,\mu\mathrm{s}$附近有一段平台（与$100\,\mu\mathrm{s}$同为 13 次），原因是该处的残差恰好落在终止判据边界上，属离散取整效应而非趋势偏差。
-
-图~\ref{fig:chap04_efficiency}(b)把式~\eqref{eq:chap04_ops}的两条支路画在同一坐标下。取$I_s=20$、容差$1\,\mu\mathrm{s}$，遍历需$9.8\times10^7$次逐层运算，二分只需$4.2\times10^2$次，相差约五个数量级；若既不简化剖面也不用二分（$I=1500$、遍历），运算量为$7.3\times10^9$次。两条曲线斜率相同、截距相差五到六个数量级，说明在本问题中“减少迭代次数”的收益远大于“减少层数”：剖面简化只能带来$I/I_s$倍的线性收益，而二分带来的是容差倒数的量级压缩。这一结论与\S\ref{sec:chap04_svp}“缩短单次正演时间的最直接办法是降低$I$”并不矛盾——后者针对的是单次正演的绝对耗时，前者针对的是总运算次数；两者的相对重要性取决于$I$与容差的实际取值。在本章条件下（$I=1500$、$I_s=20$、$\varepsilon_t=1\,\mu\mathrm{s}$），两者的贡献分别约为 75 倍与$2.3\times10^5$倍，故二分是主要来源。
-
-需要说明，式~\eqref{eq:chap04_ops}只计逐层运算次数，不含三角函数与对数运算的代价差异，也不含内存访问开销。在嵌入式平台上，后者的影响可能超过运算次数本身：逐层运算中的$\arctan$、$\ln$若用查表替代，其精度又会反过来限制可达的$\varepsilon_t$。故图~\ref{fig:chap04_efficiency}的结论应理解为算法层面的运算量对比，实际耗时须由第 5 章的实测数据给出。
-
-\section{测距仿真条件与评价指标}[Ranging Simulation Conditions and Metrics]
+\section{测距算法仿真验证与性能对比分析}[Simulation Verification and Performance Comparison]
 \label{sec:chap04_sim}
 
-测距仿真按四种效应逐级叠加，每级只在前一级基础上新增一种效应，以保证误差变化的归因唯一，这一组织方式与第 3 章通信仿真的 S1--S4 同构。R1 为常声速无噪场景：取$c=1500\,\mathrm{m/s}$、剖面置为常值，用于校核正演与反演链路自身是否正确——该场景下$T(p)$与$H(p)$退化为直线关系，反演结果应与解析解逐位吻合，若不符应先排查式~\eqref{eq:chap04_H}的符号与角度定义，而不应急于叠加剖面。R2 在 R1 基础上改用实测或典型分层剖面，用于校核声线修正相对常声速模型的收益，此级仍不加噪声与检测误差。R3 在 R2 基础上加入首达径检测误差，按\S\ref{sec:chap04_first_arrival}的门限与判据生成时延观测，用于考察检测环节对距离误差的贡献及其单边偏差。R4 在 R3 基础上加入深度不确定度，按式~\eqref{eq:chap04_interval}扫掠，用于考察几何约束的精度门槛。
+本节按“典型剖面下的声线轨迹与收敛性—与传统方法的精度对比—实时性与算力折中—误差源归因”的顺序，对上述算法作仿真验证。仿真按四种效应逐级叠加，每级只在前一级基础上新增一种效应，以保证误差变化的归因唯一，这一组织方式与第 3 章通信仿真的 S1--S4 同构。R1 为常声速无噪场景：取$c=1500\,\mathrm{m/s}$、剖面置为常值，用于校核正演与反演链路自身是否正确——该场景下$T(p)$与$H(p)$退化为直线关系，反演结果应与解析解逐位吻合，若不符应先排查式~\eqref{eq:chap04_H}的符号与角度定义，而不应急于叠加剖面。R2 在 R1 基础上改用实测或典型分层剖面，用于校核声线修正相对常声速模型的收益，此级仍不加噪声与检测误差。R3 在 R2 基础上加入首达径检测误差，按\S\ref{sec:chap04_first_arrival}的门限与判据生成时延观测，用于考察检测环节对距离误差的贡献及其单边偏差。R4 在 R3 基础上加入深度不确定度，按式~\eqref{eq:chap04_interval}扫掠，用于考察几何约束的精度门槛。全部结果取典型剖面、$z_a=10\,\mathrm{m}$、$z_b=950\,\mathrm{m}$、每点 400 次蒙特卡洛，时延误差按 $\sigma_t=20\,\mu\mathrm{s}$ 的高斯抖动叠加 6\% 概率的 $60\,\mu\mathrm{s}$ 单边偏移，用于模拟首达径漏检。剖面为典型取值而非实测，故下文数值只用于说明各环节的量级关系与排序，不作为实测结论引用。
+
+R1 校核链路本身是否正确。取常声速剖面、$R=2\,\mathrm{km}$，按 $4000/1500=2.667$ s 的双程时延折半作为输入，反演得 $2000.003\,\mathrm{m}$，与真值相差 $2.7\times10^{-3}\,\mathrm{m}$，残差主要来自二分的终止容差。这一级不含任何剖面误差与检测误差，若此处不吻合，应优先排查式~\eqref{eq:chap04_H}的符号与角度定义，而非叠加真实剖面。
+
+\subsection{典型剖面下的声线轨迹与收敛性验证}[Ray Trajectories and Convergence Under Typical Profiles]
+\label{sec:chap04_traj}
+
+工程海域的声速剖面形态各异，算法的有效性不能只在单一剖面上检验。本文取正梯度、负梯度与深海声道三类典型剖面：正梯度剖面声速随深度递增，声线持续朝上弯曲；负梯度剖面声速随深度递减，声线持续朝下弯曲；深海声道剖面的声速极小值轴落在 $z_a$ 至 $z_b$ 区间内，声线越过轴面后弯曲方向反转、向轴面汇聚。三者的声速结构与 $H=2\,\mathrm{km}$ 时相对直线弦的前伸量如图~\ref{fig:chap04_typical}所示。
+
+\begin{figure}[htbp]
+ \centering
+ \includegraphics[width=0.95\linewidth]{sim_typical_profiles.pdf}
+ \caption[三类典型剖面下的声速结构与声线弯曲]{三类典型剖面下的声速结构与声线弯曲}
+ \label{fig:chap04_typical}
+\end{figure}
+
+图~\ref{fig:chap04_typical}(a)给出三类剖面的声速折线：正梯度与负梯度剖面在区间内单调，深海声道剖面在 $400\,\mathrm{m}$ 处取得极小值，这是三者弯曲行为差异的根源。图~\ref{fig:chap04_typical}(b)以相对直线弦的前伸量刻画弯曲形态：正梯度剖面声线朝上弯，前伸量为负且峰值约 $-39.4\,\mathrm{m}$；负梯度与深海声道剖面声线朝下弯，前伸量为正，峰值分别约 $+26.4\,\mathrm{m}$ 与 $+36.8\,\mathrm{m}$，且声道剖面的最大偏离出现在声道轴附近。三者的前伸量差异说明：声速剖面的结构直接决定声线的弯曲方向与幅度，若统一按常声速换算，其系统性偏差也会随剖面而变，这正是需要按剖面正演的物理依据。
+
+算法的收敛性在三类剖面上均得到验证，如图~\ref{fig:chap04_convergence}所示。三类剖面的可解区间与时延灵敏度不同，但二分所需的迭代次数都落在 15--21 次，与\S\ref{sec:chap04_bisect}的$O(\log_2)$量级估计一致。图~\ref{fig:chap04_convergence}(b)把二分迭代次数与遍历网格所需的 $\log_2$ 次作对比：以 $H=2\,\mathrm{km}$、时延容差 $1\,\mu\mathrm{s}$ 计，遍历同一角度区间需枚举 $10^{6}$ 量级的网格，其对数值约为 21--22，与二分实测次数相当，说明二分以对数级代价达到了遍历级的分辨率精度，且该性质对剖面结构不敏感。
+
+\begin{figure}[htbp]
+ \centering
+ \includegraphics[width=0.95\linewidth]{sim_convergence.pdf}
+ \caption[三类典型剖面下的二分残差收敛与迭代次数]{三类典型剖面下的二分残差收敛与迭代次数}
+ \label{fig:chap04_convergence}
+\end{figure}
+
+\subsection{与传统测距方法的精度对比}[Accuracy Comparison with Conventional Ranging Methods]
+\label{sec:chap04_error}
 
 只给出本文方法的误差曲线不足以说明声线修正与快速算法的必要性，故设置四组对照，如表~\ref{tab:chap04_sim_baseline}所示。四组的区别仅在于声线模型与剖面精度，其余条件（观测时延、深度值、随机种子）完全一致，从而使性能差异可归因于模型本身。
 
@@ -451,121 +488,103 @@ $R_i$随$|g_i|$增大而减小，即梯度越陡声线弯得越快；$g_i\to0$�
  \end{tabularx}
 \end{table}
 
-B0 与 B2 之差反映声线修正的整体收益，B2 与 B3 之差反映剖面简化的代价，B1 与 B2 之差反映“单参数等效”与“分层显式”两种修正思路的差别。需要指出的是，B3 并不一定是可实现的方案：其计算量随层数线性增长，在实时性受限的嵌入平台上往往不可接受，故 B3 的作用是给出精度参照，而非作为推荐配置。四组结果须同时报告各自使用的输入信息，否则“以更少输入获得更高精度”的比较不成立。
+B0 与 B2 之差反映声线修正的整体收益，B2 与 B3 之差反映剖面简化的代价，B1 与 B2 之差反映“单参数等效”与“分层显式”两种修正思路的差别。需要指出的是，B3 并不一定是可实现的方案：其计算量随层数线性增长，在实时性受限的甲板端往往不可接受，故 B3 的作用是给出精度参照，而非作为推荐配置。四组结果须同时报告各自使用的输入信息，否则“以更少输入获得更高精度”的比较不成立。
 
-测距精度以均方根误差（Root Mean Square Error, RMSE）为主指标，定义为
-\begin{equation}
- {\rm RMSE}=\sqrt{\frac{1}{N}\sum_{i=1}^{N}(\hat R_i-R_i)^2},
-\label{eq:chap04_rmse}
-\end{equation}
-其中$N$为有效样本数，$\hat R_i$与$R_i$分别为第$i$次的距离估计与真值。仅报 RMSE 会把系统性偏差与随机分散混在一起，故同时报告偏差与最大绝对误差，二者分别定义为
-\begin{equation}
- {\rm Bias}=\frac{1}{N}\sum_{i=1}^{N}(\hat R_i-R_i),\qquad
- e_{\max}=\max_{1\le i\le N}\left|\hat R_i-R_i\right| .
-\label{eq:chap04_bias}
-\end{equation}
-偏差说明误差是否有方向性，最大绝对误差说明最坏情况，二者与 RMSE 一起才能完整描述误差分布。除精度外还须报告两个工程指标：不可解比例
-\begin{equation}
- P_{\rm unsol}=\frac{N_{\rm unsol}}{N},
-\label{eq:chap04_unsolvable}
-\end{equation}
-即按式~\eqref{eq:chap04_solvable}判为不可解的样本占比，该指标反映算法在工况失配时的行为，数值上升未必是算法变差，也可能是剖面与海域不符；以及实时率
-\begin{equation}
- \eta_{\rm rt}=\frac{T_{\rm range}}{T_{\rm cyc}}<1,
-\label{eq:chap04_realtime}
-\end{equation}
-其中$T_{\rm range}$为单次测距的全部运算时间，$T_{\rm cyc}$为释放器允许的测距周期。$\eta_{\rm rt}$须留有余量，因为中断响应与数据搬运会进一步占用时间；仿真给出的$T_{\rm range}$应按无缓存等待的理想情况理解，作为第 5 章嵌入式实现的上界估计。统计样本数沿用第 3 章式~\eqref{eq:chap03_confidence}的置信半径口径，本节不重复推导。
-
-\begin{table}[htbp]
- \bicaption[tab:chap04_params]{}{测距仿真参数}{Tab.}{Ranging simulation parameters}
- \vspace{0.5em}\centering\wuhao
- \begin{tabularx}{\linewidth}{@{}l c c X@{}}
- \toprule[1.5pt]
- 参数 & 符号 & 取值 & 说明\\
- \midrule[1pt]
- \multicolumn{4}{@{}l}{\textbf{（1）海域与声速剖面}}\\
- 工作水深 & $D$ & $3000\,\mathrm{m}$ & 典型深海取值\\
- 剖面层数 & $I$ & 1500 & 采样间隔 1 m、$z_a$ 至 $z_b$\\
- 简化特征点数 & $I_s$ & 20 & 由最大距离缩减准则确定\\
- 剖面最大声速 & $\max_i s_i$ & $1548.4\,\mathrm{m/s}$ & 表层的声速，决定$\theta_c$\\
- \midrule[0.5pt]
- \multicolumn{4}{@{}l}{\textbf{（2）几何与观测}}\\
- 真实斜距范围 & $R$ & $1.6$--$5.0\,\mathrm{km}$ & 步长 $200\,\mathrm{m}$，共 18 点\\
- 发射端深度 & $z_a$ & $10\,\mathrm{m}$ & 换能器吃水深度\\
- 接收端深度 & $z_b$ & $1510\,\mathrm{m}$ & 水下机工作深度\\
- 深度不确定度 & $\delta z_b$ & $10\,\mathrm{m}$ & 扫掠范围 $0$--$30\,\mathrm{m}$\\
- 首达径时延误差 & $\delta t$ & $18.1\,\mu\mathrm{s}$ & $E_s/N_0=20\,\mathrm{dB}$ 处 RMS\\
- \midrule[0.5pt]
- \multicolumn{4}{@{}l}{\textbf{（3）求解与统计}}\\
- 时延容差 & $\varepsilon_t$ & $1\,\mu\mathrm{s}$ & 对应$\varepsilon_\theta=3.2\times10^{-7}\,\mathrm{rad}$\\
- 零梯度阈值 & $\varepsilon_g$ & $10^{-12}\,\mathrm{m^{-1}}$ & 低于此值按式~\eqref{eq:chap04_T0}处理\\
- 最大迭代次数 & $J_{\max}$ & 80 & 实测 11--23 次，留有四倍余量\\
- 蒙特卡洛样本数 & $N$ & 400 & 按式~\eqref{eq:chap03_confidence}反推\\
- \bottomrule[1.5pt]
- \end{tabularx}
-\end{table}
-
-表~\ref{tab:chap04_params}所列取值须与第 5 章固件配置保持同一套符号与口径。若仿真与实现的取值不同，应在两处分别说明差异来源，不得以仿真参数冒充实测条件。表中前三组为仿真设置，剖面与深度均为典型取值而非实测，第 5 章平台验证应在实测剖面上重跑本节脚本，并按\S\ref{sec:chap04_svp}的口径重新确定$I_s$与$\varepsilon_t$。
-
-\section{仿真结果与误差分析}[Simulation Results and Error Analysis]
-\label{sec:chap04_error}
-
-声线修正相对常声速近似的收益、以及深度与声速误差对测距结果的影响，在水声定位与测距研究中已有讨论\cite{WangYanLiangGuoLongYiZhongGuaYongYuChangJiXianShuiShengDingWeiXiTongDeShengXianXiuZhengFangFa2002,WuDeMingYiZhongYongYuShengXianXiuZhengDeDieDaiFa1992,luoResearchRangeErrors2024}。结果按 R1 至 R4 的顺序报告，每一级只在前一级基础上新增一种效应，使相邻两级的差值可唯一归因于该级新增的效应。本节先给 R1 的校核结果，再给 R2 相对 R1 的改善量以说明声线修正的收益、R3 与 R4 的退化量以说明检测误差与深度误差的代价，最后给出表~\ref{tab:chap04_sim_baseline}四组基线的精度对比。全部结果取典型深海剖面、$z_a=10\,\mathrm{m}$、$z_b=1510\,\mathrm{m}$、每点 400 次蒙特卡洛，时延误差按 $\sigma_t=20\,\mu\mathrm{s}$ 的高斯抖动叠加 6\% 概率的 60 μs 单边偏移，用于模拟首达径漏检。剖面为典型取值而非实测，故下文数值只用于说明各环节的量级关系与排序，不作为实测结论引用。
-R1 校核链路本身是否正确。取常声速剖面、$R=3\,\mathrm{km}$，按 $6000/1500=4$ s 的双程时延折半作为输入，反演得 $2999.997\,\mathrm{m}$，与真值相差 $3\times10^{-3}\,\mathrm{m}$，残差主要来自二分的终止容差。这一级不含任何剖面误差与检测误差，若此处不吻合，应优先排查式~\eqref{eq:chap04_H}的符号与角度定义，而非叠加真实剖面。
-
-R2 与 R3 的结果见图~\ref{fig:chap04_baselines}。左图为距离 RMSE 随真实斜距的变化，右图为同一条件下的偏差。常声速模型（B0）的误差随距离线性增长：$1.6\,\mathrm{km}$ 处 RMSE 为 11.7 m、偏差 $-11.7$ m，$5\,\mathrm{km}$ 处分别为 38.6 m 与 $-38.6$ m。偏差全为负且与 RMSE 数值相等，说明 B0 的误差是纯系统性的，而非随机分散：声线走的是弧线，比直线长，按常声速反算必然低估距离，且低估量随距离增大。等效声速修正（B1）把 RMSE 降到 0.53 m 以内，说明单一等效声速已能吸收绝大部分弯曲效应；简化剖面加二分（B2）进一步降到 0.14 m，全分层（B3）为 0.03 m。B1 比 B2、B3 差一个量级的原因是：等效声速把整个剖面压成一个标量，无法描述不同掠射角对应不同路径的差异，残余误差随距离累积，而 B2、B3 让每条路径按实际分层积分。
+图~\ref{fig:chap04_baselines}给出四组基线在 $0.1$--$2.0\,\mathrm{km}$ 水平距离上的精度。常声速模型（B0）的误差随距离线性增长，在 $0.5$--$2.0\,\mathrm{km}$ 上由 26.6 m 增至 28.5 m，且偏差全为负、与 RMSE 数值相近，说明其误差是纯系统性的：声线走的是弧线，比直线长，按常声速反算必然低估距离。等效声速修正（B1）把 RMSE 压到 1 m 量级（$2\,\mathrm{km}$ 处约 0.91 m），说明单一等效声速已能吸收绝大部分弯曲效应；简化剖面加二分（B2）进一步降到 $2\,\mathrm{km}$ 处约 0.048 m，全分层（B3）为 0.043 m。B1 比 B2、B3 差一个量级的原因是：等效声速把整个剖面压成一个标量，无法描述不同掠射角对应不同路径的差异，残余误差随距离累积，而 B2、B3 让每条路径按实际分层积分。右图以相对误差表示同一结果：B0 在近距处相对误差可达 30\% 以上，B2/B3 全程在 0.4\% 以内。
 
 \begin{figure}[htbp]
  \centering
  \includegraphics[width=0.95\linewidth]{sim_baselines.pdf}
- \caption[四组基线的距离误差随真实斜距的变化]{四组基线的距离误差随真实斜距的变化}
+ \caption[四组基线的距离误差随真实水平距离的变化]{四组基线的距离误差随真实水平距离的变化}
  \label{fig:chap04_baselines}
 \end{figure}
 
-R2 与 R3 的差值给出声线修正的净收益：在 $5\,\mathrm{km}$ 处，B0 的 RMSE 为 38.6 m，B2 为 0.14 m，修正收益约 38 m，且随距离增大而扩大；若不修正，误差已远超释放器回收作业所允许的量级。R4 的代价由图~\ref{fig:chap04_depth_interval}给出：深度误差 10 m 时斜距区间宽度 0.30 m，水平距离区间宽度 11.9 m。前者与 B2 的随机误差相当，后者远大于随机误差，说明在需要水平距离的场合，深度误差而非声速模型是主要瓶颈。这一对照也解释了为何本章在误差分解表中把深度不确定度列为独立项，而不并入声速模型误差。
-
-需要指出本组仿真的两项限制。其一，首达径误差用高斯抖动加单边偏移近似，未对多径条件下弱前驱峰的漏检建模，因而 R3 的低估偏差可能偏乐观；第 5 章的实测数据将用于检验这一近似。其二，B2 与 B3 之间的 0.06 m 差值小于时延抖动 20 μs 对应的距离量级，故剖面简化的代价在本组条件下不可分辨，其量级须由图~\ref{fig:chap04_svp}(b)的确定性算例给出，不能由本图的随机误差直接读出。
-
-测距误差至少涉及六类来源，各自的主导条件与可控手段不同，混淆归因会导致改进方向错误。表~\ref{tab:chap04_error_budget}给出分解框架。
+B0 与 B2 的差值给出声线修正的净收益：在 $2\,\mathrm{km}$ 处，B0 的 RMSE 为 28.5 m，B2 为 0.048 m，修正收益超过 28 m，且随距离增大而扩大；若不修正，误差已远超释放器回收作业所允许的量级。四组基线的汇总量如表~\ref{tab:chap04_baseline_summary}所示。
 
 \begin{table}[htbp]
- \bicaption[tab:chap04_error_budget]{}{测距误差来源分解}{Tab.}{Decomposition of ranging error sources}
+ \bicaption[tab:chap04_baseline_summary]{}{四组基线的精度对比（$H=0.1$--$2.0\,\mathrm{km}$）}{Tab.}{Accuracy comparison of four baselines}
  \vspace{0.5em}\centering\wuhao
- \begin{tabularx}{\linewidth}{@{}l l X X@{}}
+ \begin{tabularx}{\linewidth}{@{}l c c c X@{}}
  \toprule[1.5pt]
- 误差来源 & 对应量 & 主导条件 & 可控手段\\
+ 编号 & 全局 RMSE/m & 最大 RMSE/m & 最大相对误差 & 说明\\
  \midrule[1pt]
- 首达径检测 & $\delta t$ & 低信噪比、强多径、门限失配 & 提高处理增益、按虚警率整定$\gamma$、优化$\Delta_b$与$\Delta_p$\\
- 处理延时标定 & $\delta\tau_{\rm proc}$ & 温度与电压漂移、固件版本差异 & 两段式标定、任务前近距离自校\\
- 上下行不对称 & $\delta\tau_{\rm asy}$ & 深度差大、往返期间剖面变化 & 由正演时延约束、多次测量取一致性\\
- 声速模型 & $S$偏差 & 剖面与实测海域不符、采样粗糙 & 实测剖面、增大采样密度、剖面简化\\
- 声线分支选择 & — & 存在转向点或多分支声线 & 限定首达径分支、加分支一致性检验\\
- 深度不确定度 & $\delta z_b$ & 深度传感器精度、标定误差 & 提高深度精度、按式~\eqref{eq:chap04_interval}报告区间\\
+ B0 常声速模型 & 28.9 & 62.4 & 31.2\% & 纯系统负偏差，不作修正\\
+ B1 等效声速修正 & 1.56 & 4.73 & 4.73\% & 单标量修正，距离近端误差大\\
+ B2 简化剖面 + 二分 & 0.107 & 0.341 & 0.34\% & 本文方法，$I_s=30$\\
+ B3 全分层 + 二分 & 0.103 & 0.330 & 0.33\% & 精度上界参照\\
  \bottomrule[1.5pt]
  \end{tabularx}
 \end{table}
 
-表~\ref{tab:chap04_error_budget}的六类来源在仿真中可分别打开或关闭，故应按“只开一项”的方式测得各自的贡献，再加总检验是否与全开结果一致。若不一致，说明各项之间存在耦合（例如首达径误差会改变可解性判定的结果），应在正文中如实指出耦合方向，而不是简单相加。特别地，不能把所有误差都归因于声速修正：在 R1 场景中声速为常值，此时若仍有明显误差，则误差必然来自反演实现或数值精度，与声速模型无关。这一对照是检验归因是否严谨的最简手段。
+表~\ref{tab:chap04_baseline_summary}中 B0 的近端不可解样本按“声程小于深度差”计入不可解比例，未强行截断；B1 在近端（$H=0.1\,\mathrm{km}$）的 RMSE 达 4.73 m，是因为近端声线路径短、等效声速的标量近似误差占比大，这与“等效声速适用于中远距离”的工程经验一致。B2 与 B3 的差距（全局 RMSE 之差 0.004 m）远小于时延抖动对应的距离量级，说明 $I_s=30$ 的剖面简化代价在系统误差中可忽略，其确定性量级由\S\ref{sec:chap04_svp}的专门算例给出。
 
-按上述“只开一项”的口径在$R=3\,\mathrm{km}$处测得八项贡献，结果见图~\ref{fig:chap04_error_budget}。图中按贡献大小排序，括号内数值为该项单独存在时的距离误差绝对值。读数须注意三点。其一，量级跨度达四个数量级，故横轴取对数；把首达径误差（$0.027\,\mathrm{m}$）与跨海域剖面失配（$42.5\,\mathrm{m}$）画在同一线性坐标上，前者会完全不可见。其二，同一物理量对不同输出目标的影响不同：$\delta z_b=10\,\mathrm{m}$对斜距只贡献$0.295\,\mathrm{m}$，对水平距离却贡献$11.9\,\mathrm{m}$，差了 40 倍，这正是\S\ref{sec:chap04_inversion}要求同时报告两种距离的原因。其三，常声速模型的$22.3\,\mathrm{m}$是“不做声线修正”的代价，量级与跨海域剖面失配相当，说明剖面精度与声线模型精度这两个改进方向在本工况下同等重要，不能只改其一。
+\FloatBarrier
+
+\subsection{算法计算复杂度与甲板端单次解算实时性}[Computational Complexity and Deck-Side Realtime Performance]
+\label{sec:chap04_realtime}
+
+\S\ref{sec:chap04_bisect}给出的$O(\log_2[(\pi/2-\theta_c)/\varepsilon_\theta])$只是量级估计，工程上还需知道常数项与随剖面简化点数的折中关系。把角度分辨率写成时延分辨率的函数：由正演量对角的单调性，
+\begin{equation}
+ \varepsilon_\theta=\frac{\varepsilon_t}{\left|\partial T/\partial\theta_0\right|},
+\label{eq:chap04_eps_theta}
+\end{equation}
+其中分母在解点处取值。该式把“时延容差”与“角度网格间隔”联系起来，从而使二分迭代次数与遍历搜索的网格数可以在同一口径下比较。据此，一次测距的逐层运算次数为
+\begin{equation}
+ N_{\rm op}\approx I_s\cdot
+ \begin{cases}
+  \dfrac{\pi/2-\theta_c}{\varepsilon_\theta}, & \text{遍历搜索},\\[8pt]
+  \left\lceil\log_2\dfrac{\pi/2-\theta_c}{\varepsilon_\theta}\right\rceil, & \text{二分搜索},
+ \end{cases}
+\label{eq:chap04_ops}
+\end{equation}
+前者随容差线性增长，后者只随容差的对数增长，这是本章所称“快速”的定量含义。
+
+\begin{figure}[htbp]
+ \centering
+ \includegraphics[width=0.98\linewidth]{sim_efficiency.pdf}
+ \caption[二分迭代次数与单次测距运算量]{二分迭代次数与单次测距运算量}
+ \label{fig:chap04_efficiency}
+\end{figure}
+
+图~\ref{fig:chap04_efficiency}(a)给出式~\eqref{eq:chap04_ops}的实测形态。解点取典型剖面、$R=2\,\mathrm{km}$，得$\theta_0^{*}=25.9^\circ$、$|\partial T/\partial\theta_0|=2.26\,\mathrm{s/rad}$，故$1\,\mu\mathrm{s}$的时延容差对应$4.4\times10^{-7}\,\mathrm{rad}$的角度间隔，可搜索区间内约需$3.6\times10^6$个角度取值。遍历搜索需在每层取$3.6\times10^6$个角度，二分只需 19 次；容差放宽到$100\,\mu\mathrm{s}$时为 15 次，收紧到$0.1\,\mu\mathrm{s}$时为 23 次——容差变化四个数量级，迭代次数只变化 8 次，与$\log_2$的斜率一致。实测曲线与理论式在$10$--$100\,\mu\mathrm{s}$附近存在平台，原因是该处的残差恰好落在终止判据边界上，属离散取整效应而非趋势偏差。
+
+图~\ref{fig:chap04_efficiency}(b)把式~\eqref{eq:chap04_ops}的两条支路画在同一坐标下。取$I_s=30$、容差$1\,\mu\mathrm{s}$，遍历需$1.07\times10^8$次逐层运算，二分只需$6.3\times10^2$次，相差约五个数量级；若既不简化剖面也不用二分（$I=940$、遍历），运算量为$3.34\times10^9$次。两条曲线斜率相同、截距相差五到六个数量级，说明在本问题中“减少迭代次数”的收益远大于“减少层数”：剖面简化只能带来$I/I_s\approx31$倍的线性收益，而二分带来的是容差倒数的量级压缩。这一结论与\S\ref{sec:chap04_svp}“缩短单次正演时间的最直接办法是降低$I$”并不矛盾——后者针对的是单次正演的绝对耗时，前者针对的是总运算次数；两者的相对重要性取决于$I$与容差的实际取值。在本章条件下（$I=940$、$I_s=30$、$\varepsilon_t=1\,\mu\mathrm{s}$），两者的贡献分别约为 31 倍与$1.7\times10^5$倍，故二分是主要来源。
+
+需要说明，式~\eqref{eq:chap04_ops}只计逐层运算次数，不含三角函数与对数运算的代价差异，也不含内存访问开销。在嵌入式平台上，后者的影响可能超过运算次数本身：逐层运算中的$\arctan$、$\ln$若用查表替代，其精度又会反过来限制可达的$\varepsilon_t$。故图~\ref{fig:chap04_efficiency}的结论应理解为算法层面的运算量对比，实际耗时须由第 5 章的实测数据给出。
+
+剖面简化点数$I_s$的取值是精度与算力之间的折中，其形态如图~\ref{fig:chap04_realtime}所示。左纵轴为水平距离偏差 RMS，右纵轴为与平台无关的单次解算逐层运算次数$I_s\cdot j$。偏差曲线整体随$I_s$增大而下降，但因贪心选点而在局部起伏；运算次数随$I_s$近似线性增长。本文取 $I_s=30$：其偏差 0.13 m 已进入可忽略量级，运算量约 $5.2\times10^2$ 次，比全分层（$1.6\times10^4$ 次）低一个半数量级。以本机 Python 实现测得单次解算耗时约 $0.6\,\mathrm{ms}$（$I_s=30$）至 $0.9\,\mathrm{ms}$（$I_s=940$）量级；该数值以解释器开销为主、只作量级参考，甲板端在目标平台上的绝对耗时须由第 5 章实测给出。无论如何，即使按最保守的估计，甲乙板端单次解算也远快于一次测距周期，说明该算法在甲板端具备完全的实时工程可行性。
+
+\begin{figure}[htbp]
+ \centering
+ \includegraphics[width=0.72\linewidth]{sim_realtime.pdf}
+ \caption[剖面简化点数下精度与算力的折中]{剖面简化点数下精度与算力的折中}
+ \label{fig:chap04_realtime}
+\end{figure}
+
+\subsection{误差源独立贡献归因}[Attribution of Individual Error Sources]
+\label{sec:chap04_budget}
+
+表~\ref{tab:chap04_error_budget}的六类来源在仿真中可分别打开或关闭，故应按“只开一项”的方式测得各自的贡献，再加总检验是否与全开结果一致。若不一致，说明各项之间存在耦合（例如首达径误差会改变可解性判定的结果），应在正文中如实指出耦合方向，而不是简单相加。特别地，不能把所有误差都归因于声速修正：在常声速场景中声速为常值，此时若仍有明显误差，则误差必然来自反演实现或数值精度，与声速模型无关。这一对照是检验归因是否严谨的最简手段。
+
+按上述“只开一项”的口径在$R=2\,\mathrm{km}$处测得八项贡献，结果见图~\ref{fig:chap04_error_budget}。图中按贡献大小排序，括号内数值为该项单独存在时的距离误差绝对值。读数须注意三点。其一，量级跨度达三个数量级，故横轴取对数；把首达径误差（$0.022\,\mathrm{m}$）与跨海域剖面失配（$39.4\,\mathrm{m}$）画在同一线性坐标上，前者会完全不可见。其二，同一物理量对不同输出目标的影响不同：$\delta z_b=10\,\mathrm{m}$对斜距只贡献$0.429\,\mathrm{m}$，对水平距离却贡献$11.1\,\mathrm{m}$，差了近 26 倍，这正是\S\ref{sec:chap04_sens}要求同时报告两种距离的原因。其三，常声速模型的$23.2\,\mathrm{m}$是“不做声线修正”的代价，量级与跨海域剖面失配相当，说明剖面精度与声线模型精度这两个改进方向在本工况下同等重要，不能只改其一。
 
 \begin{figure}[htbp]
  \centering
  \includegraphics[width=0.86\linewidth]{sim_error_budget.pdf}
- \caption[测距误差来源的独立贡献（$R=3\,\mathrm{km}$）]{测距误差来源的独立贡献（$R=3\,\mathrm{km}$）}
+ \caption[测距误差来源的独立贡献（$R=2\,\mathrm{km}$）]{测距误差来源的独立贡献（$R=2\,\mathrm{km}$）}
  \label{fig:chap04_error_budget}
 \end{figure}
 
-把图~\ref{fig:chap04_error_budget}与表~\ref{tab:chap04_error_budget}对照，可读出两条工程结论。第一，若任务目标为斜距，则剖面失配是唯一的主导项——跨海域失配$42.5\,\mathrm{m}$、声线模型$22.3\,\mathrm{m}$，其余各项均在不低于一个量级的距离之下；此时提高时延检测精度或深度精度的收益有限，应优先保证剖面与实际海域一致。第二，若任务目标为水平距离，则深度不确定度跃升为与剖面失配同级的主导项（$11.9\,\mathrm{m}$），两项须同时改进，仅优化其一无法把误差压到 10 m 以内。这与\S\ref{sec:chap04_inversion}从区间宽度得出的结论一致，但两者是独立算例：前者按$\delta z_b$扫掠，后者按“只开一项”测，结论相互印证，可以排除单一算例的偶然性。
+把图~\ref{fig:chap04_error_budget}与表~\ref{tab:chap04_error_budget}对照，可读出两条工程结论。第一，若任务目标为斜距，则剖面失配是唯一的主导项——跨海域失配$39.4\,\mathrm{m}$、声线模型$23.2\,\mathrm{m}$，其余各项均在不低于一个量级的距离之下；此时提高时延检测精度或深度精度的收益有限，应优先保证剖面与实际海域一致。第二，若任务目标为水平距离，则深度不确定度跃升为与剖面失配同级的主导项（$11.1\,\mathrm{m}$），两项须同时改进，仅优化其一无法把误差压到 10 m 以内。这与\S\ref{sec:chap04_sens}从区间宽度得出的结论一致，但两者是独立算例：前者按$\delta z_b$扫掠，后者按“只开一项”测，结论相互印证，可以排除单一算例的偶然性。
 
-还需指出本图的两项局限。其一，各柱都是“只开一项”的结果，不可直接相加：各项经非线性反演传递，同一量级的偏差会相互抵消或放大。按斜距口径可比的四项（检测误差、细结构失配、$I_s=20$自身偏差、$\delta z_b=10\,\mathrm{m}$）作均方根合成得$0.31\,\mathrm{m}$，而把四项同时打开、以实测剖面为真值反演的实测总误差在$\delta z_b=\pm10\,\mathrm{m}$两个端点分别为$0.20\,\mathrm{m}$与$0.07\,\mathrm{m}$，与合成值同量级而不相等，说明均方根合成只适用于量级估计。八柱的代数和$78.3\,\mathrm{m}$没有物理意义——它把“常声速”“跨海域失配”这类互斥的模型选择同时计入，不能作为总误差引用。其二，检测误差一项取$20\,\mathrm{dB}$处正确锁定样本的 RMS（$18.1\,\mu\mathrm{s}$），不含误锁帧；若误锁比例不为零，该项会骤增到米级，因此它只代表“已捕获且未误锁”条件下的精度，系统级的检测贡献须按图~\ref{fig:chap04_first_arrival}(c)的失败比例加权，不能直接引用本柱。
+本图有两项局限。其一，各柱都是“只开一项”的结果，不可直接相加：各项经非线性反演传递，同一量级的偏差会相互抵消或放大。按斜距口径可比的四项（检测误差、细结构失配、$I_s=30$自身偏差、$\delta z_b=10\,\mathrm{m}$）作均方根合成得 $0.23\,\mathrm{m}$ 量级，而把四项同时打开、以实测剖面为真值反演的总误差与之同量级而不相等，说明均方根合成只适用于量级估计；八柱的代数和把“常声速”“跨海域失配”这类互斥的模型选择同时计入，没有物理意义。其二，检测误差一项取$22\,\mathrm{dB}$处正确锁定样本的 RMS（$14.2\,\mu\mathrm{s}$），不含误锁帧，只代表“已捕获且未误锁”条件下的精度；若误锁比例不为零，该项会骤增到米级，系统级的检测贡献须按图~\ref{fig:chap04_first_arrival}(c)的失败比例加权。
 
 \section{本章小结}[Summary]
 
-本章建立了基于请求—应答往返时延的测距模型，把物理传播时延从测量时延中分离出来，给出了处理延时标定、互易性偏离与一阶误差预算的表达方式。在分层声速剖面下，推导了水平距离与传播时间关于水平慢度的解析式，补齐了零梯度层的极限形式，并给出可搜索掠射角区间。利用正演量对初始掠射角的单调性，以二分法把时延观测反解为掠射角，再由水平距离与深度差合成斜距，形成完整的快速声线测距算法。与多参考节点定位不同，本系统只有单台应答器，水平面内无冗余观测，故深度必须以带不确定度的已知量输入；本章据此给出深度敏感度与区间一致性检验，并把“是否需提高深度精度”化为可计算的问题。
+本章面向声学释放器的单点往返测距需求，把原迭代射线追踪三维定位方法改造为适配“甲板解算＋水下同步应答”的端侧解耦测距算法。首先建立往返测距模型，分离物理传播时延与测量时延，给出处理延时两段式标定、上下行互易性偏离与一阶误差预算的表达方式，并把测时误差与声速分层弯曲误差分列，形成六类误差来源的分解框架。其次在分层常梯度剖面下推导水平距离与传播时间关于水平慢度的解析正演式，补齐零梯度层的极限形式，给出可搜索掠射角区间；针对层数过大导致单次正演偏慢的问题，采用最大距离缩减准则将剖面精简至 $I_s=30$ 层。再次利用正演量对初始掠射角的单调性，以二分法把时延观测反解为掠射角，再由水平距离与深度差合成斜距，给出完整的反演算法与流程图；针对单应答器无水平冗余观测的约束，把目标深度作为带不确定度的已知量输入，给出敏感度与区间一致性检验，并把“是否需提高深度精度”化为可计算的问题。
 
-仿真按 R1 至 R4 分级归因，得到四条可引用的结论。第一，链路本身正确：常声速场景下反演结果为 $2999.997\,\mathrm{m}$，与解析解相差 $3\times10^{-3}\,\mathrm{m}$，残差即二分终止容差。第二，声线修正的收益随距离扩大：常声速模型的误差在 $1.6$–$5.0\,\mathrm{km}$ 上由 $11.7\,\mathrm{m}$ 增至 $38.6\,\mathrm{m}$ 且全为负偏差，等效声速修正可压到 $0.53\,\mathrm{m}$ 以内，本章方法为 $0.10$–$0.14\,\mathrm{m}$，全分层参照为 $0.04\,\mathrm{m}$。第三，计算量的主要来源是搜索策略而非层数：$1\,\mu\mathrm{s}$ 容差下二分需 21 次正演，而遍历需 $4.9\times10^6$ 次；取 $I_s=20$ 时两者分别为 $4.2\times10^2$ 与 $9.8\times10^7$ 次逐层运算，二分贡献约 $2.3\times10^5$ 倍、剖面简化贡献约 75 倍。第四，首达径判决的必要性可用数字说明：三径信道下最大峰判决的时延偏差恒为 $+2.2\,\mathrm{ms}$（约 $3.3\,\mathrm{m}$）且不随信噪比改善，而首达径判决在 $20\,\mathrm{dB}$ 时 RMS 为 $18.1\,\mu\mathrm{s}$；代价是 $16$–$18\,\mathrm{dB}$ 区间存在误锁后续路径的过渡带，峰值达 $41\%$。
+仿真按典型剖面轨迹、精度对比、实时性与误差归因四组展开，得到四条可引用结论。第一，链路正确且对剖面结构不敏感：常声速场景下反演结果为 $2000.003\,\mathrm{m}$，与解析解相差 $2.7\times10^{-3}\,\mathrm{m}$；正梯度、负梯度与深海声道三类剖面的二分迭代次数均在 15--21 次，与对数级估计一致；三类剖面的声线弯曲前伸量分别为 $-39.4$、$+26.4$、$+36.8\,\mathrm{m}$，说明剖面结构决定弯曲方向与幅度。第二，声线修正收益显著且随距离扩大：常声速模型在 $0.1$--$2.0\,\mathrm{km}$ 上全局 RMSE 为 28.9 m 且全为负偏差，等效声速修正压到 1.56 m，本文方法为 0.107 m，全分层参照为 0.103 m。第三，计算量的主要来源是搜索策略而非层数：$1\,\mu\mathrm{s}$ 容差下二分需 19 次正演而遍历需 $3.6\times10^6$ 次；取 $I_s=30$ 时两者分别为 $6.3\times10^2$ 与 $1.07\times10^8$ 次逐层运算，二分贡献约 $1.7\times10^5$ 倍、剖面精简贡献约 31 倍。第四，首达径判决的必要性可用数字说明：三径信道下最大相关峰落在海面反射径上，判决偏差恒为 $+6.1\,\mathrm{ms}$（约 $9.2\,\mathrm{m}$）且不随信噪比改善，而首达径判决在 $22\,\mathrm{dB}$ 时 RMS 为 $14.2\,\mu\mathrm{s}$。
 
-误差归因显示，主导项随输出目标而变：对斜距，跨海域剖面失配（$42.5\,\mathrm{m}$）与常声速模型（$22.3\,\mathrm{m}$）居前，深度误差仅 $0.295\,\mathrm{m}$；对水平距离，深度误差升至 $11.9\,\mathrm{m}$，与剖面失配同级。这一结论给出明确的改进次序——以斜距为输出时应优先保证剖面一致性，以水平距离为输出时须同时提高深度精度。所给基准结果作为第 5 章平台测距验证的对照；实测时须在实测剖面上重跑本章脚本，并按同一“只开一项”口径重新归因，不得直接沿用本节数值。
+误差归因显示主导项随输出目标而变：对斜距，跨海域剖面失配（$39.4\,\mathrm{m}$）与常声速模型（$23.2\,\mathrm{m}$）居前，深度误差仅 $0.43\,\mathrm{m}$；对水平距离，深度误差升至 $11.1\,\mathrm{m}$，与剖面失配同级。据此给出明确的改进次序——以斜距为输出时应优先保证剖面一致性，以水平距离为输出时须同时提高深度精度。所给基准结果作为第 5 章平台测距验证的对照，实测时在实测剖面上重跑本章脚本并按同一“只开一项”口径重新归因。
 
 \FloatBarrier
