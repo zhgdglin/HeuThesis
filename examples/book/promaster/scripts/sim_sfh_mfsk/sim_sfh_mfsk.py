@@ -2,7 +2,7 @@
 """第 3 章 SFH-MFSK 通信仿真脚本。
 
 按 body/chap03.tex 中的式 (2-9)、(3-10)、(3-13)、(3-19)、(3-22)--(3-26) 实现
-链路、同步与并行自适应 Notch 解调，生成第 3.5 节所需的四幅曲线。
+链路、同步与并行自适应 Notch 解调，生成第 3.5 节所需的五幅曲线。
 
 用法：
     python scripts/sim_sfh_mfsk/sim_sfh_mfsk.py
@@ -56,14 +56,15 @@ CONFIG = {
     "n_f": 4,           # 跳频点数
     "f_hop0": 9000.0,   # 最低跳频基准 Hz
     "f_hop_step": 1000.0,  # 跳频基准间隔 Hz，留出 M*df 的过渡带
-    "ts": 30e-3,        # MFSK 符号周期 s（T_h = 1250 样点），与正文表 3-4 一致
+    "ts": 30e-3,        # MFSK 符号周期 s（T_s = 1875 样点），与正文表 3-4 一致
+    "n_sym_hop": 2,     # 每跳承载的 MFSK 符号数（慢跳频：一跳两符号）
     "t_on": 20e-3,      # 单个 MFSK 单音的发声时长 s，余下 10 ms 为该符号的保护间隔
     "tp": 128e-3,       # 单个 LFM 时宽 s，处理增益 10lg(Bp*Tp) = 27.1 dB
     "bp": 4000.0,       # LFM 带宽 Hz
     "r_repeat": 2,      # 前导重复次数 R
     "tgp": 4e-3,        # LFM 间保护间隔 s
-    "ns": 4,            # 同步字段跳数
-    "nd": 40,           # 数据段跳数
+    "ns": 2,            # 同步字段跳数（每跳 2 个符号，共 4 个符号）
+    "nd": 40,           # 数据段符号数（每 2 个符号共用一跳，共 20 跳）
     "mu": 1.0 / 128.0,  # 归一化步长；式 (3-28) 要求 1/(2mu) << 20 ms 的 1250 点
                         # 发声段，取 mu=1/128 使收敛时间常数约 128 点，
                         # 仅占发声段的 1/10
@@ -85,11 +86,15 @@ CONFIG = {
     "workers": 0,       # 并行进程数，0 表示取 os.cpu_count()
     "seed": 2024,
 }
-CONFIG["th"] = CONFIG["ts"]                        # 慢跳频：一跳一符号
+CONFIG["th"] = CONFIG["n_sym_hop"] * CONFIG["ts"]    # 慢跳频：一跳两符号，T_h = 2T_s = 60 ms
 CONFIG["nsamp_hop"] = int(round(CONFIG["th"] * CONFIG["fs"]))
 CONFIG["nsamp_on"] = int(round(CONFIG["t_on"] * CONFIG["fs"]))
-CONFIG["nsamp_guard"] = CONFIG["nsamp_hop"] - CONFIG["nsamp_on"]
+# 每个符号的样点数（发声段 + 保护间隔），一跳含 n_sym_hop 个符号
+CONFIG["nsamp_sym"] = int(round(CONFIG["ts"] * CONFIG["fs"]))
+CONFIG["nsamp_guard"] = CONFIG["nsamp_sym"] - CONFIG["nsamp_on"]
 CONFIG["nbits_hop"] = int(round(math.log2(CONFIG["M"])))
+# 段内跳数：同步字段 ns 跳，数据段由符号数折算为跳数（每跳 n_sym_hop 个符号）
+CONFIG["nd_hop"] = int(math.ceil(CONFIG["nd"] / CONFIG["n_sym_hop"]))
 # 四条支路占用的带宽为 M*df，跳频基准须等间隔错开，避免相邻跳的子频点重叠
 CONFIG["n_f"] = int(min(CONFIG["n_f"],
                         (CONFIG["f_hi"] - CONFIG["f_hop0"] - (CONFIG["M"] - 1) * CONFIG["df"])
@@ -186,15 +191,18 @@ def gray_decode(g):
     return m
 
 
-def hop_tone(cfg, freq):
-    """一个 MFSK 符号：发满 t_on 的单音，随后补零至整个符号周期。
+def hop_tone(cfg, base, syms):
+    """一个跳频驻留区间：n_sym_hop 个 MFSK 符号共用基准频率 base。
 
-    符号周期 T_s = 30 ms 中含 20 ms 发声与 10 ms 保护间隔。保护间隔用于
-    吸收多径时延（tau_max = 3.5 ms）并让权值在噪声中回落，使相邻符号的
-    判决互不牵连。
+    syms 为该跳内各符号的 MFSK 索引（m），第 j 个符号的频率为
+    base + syms[j]·df。每个符号周期 T_s 内发满 t_on 单音，其余为保护间隔。
+    慢跳频下跳边界落在符号边界上，故整跳就是若干完整 T_s 的拼接。
     """
-    return np.concatenate([tone(cfg, freq, cfg["nsamp_on"]),
-                           np.zeros(cfg["nsamp_guard"], complex)])
+    out = []
+    for m in syms:
+        out.append(tone(cfg, base + m * cfg["df"], cfg["nsamp_on"]))
+        out.append(np.zeros(cfg["nsamp_guard"], complex))
+    return np.concatenate(out)
 
 
 def hop_on_seg(rx, s0, cfg):
@@ -203,6 +211,7 @@ def hop_on_seg(rx, s0, cfg):
     两处解调都必须只在 20 ms 发声段上作能量判决：保护间隔内只有噪声，
     计入会把权重漂移掺进包络平均；同时 250 Hz 正好是 1/20 ms 的整数倍，
     截在发声段上才能让 FFT 基线的子频点落在 DFT 栅格上，不加窗也不泄漏。
+    一跳含多个符号时，逐符号调用本函数（s0 按 T_s 递增）。
     """
     n_on = cfg["nsamp_on"]
     seg = rx[s0:s0 + n_on]
@@ -212,23 +221,31 @@ def hop_on_seg(rx, s0, cfg):
 
 
 def build_frame(bits, pattern, k0, cfg, freqs, r_repeat=None):
-    """组帧：R 次重复 LFM 前导 + 同步字段 + 数据段。
+    """组帧：R 次重复 LFM 前导 + 同步字段 + 数据段（每跳 n_sym_hop 个符号）。
 
-    第 k 跳的基准频率由图案给出，即 freqs[pattern[k]]，与式 (3-17)(3-18)
-    的“图案决定跨跳频点”一致；数据段的符号索引按 Gray 映射编码。
+    第 k 跳的基准频率由图案给出，即 freqs[pattern[k]]（式 (3-17)(3-18)）；
+    同一跳内各符号按 Gray 映射取 MFSK 索引 m，发送频率为 base + m·df
+    （式 (3-32)）。同步字段发送 m=0，即各跳只发基准频点本身。
     """
     p = lfm_waveform(cfg)
     gap = np.zeros(int(round(cfg["tgp"] * cfg["fs"])), complex)
+    n_sym = cfg["n_sym_hop"]
     parts = []
     for _ in range(cfg["r_repeat"] if r_repeat is None else r_repeat):
         parts += [p, gap]
     for j in range(cfg["ns"]):
-        parts.append(hop_tone(cfg, freqs[pattern[(k0 + j) % len(pattern)]]))
+        base = freqs[pattern[(k0 + j) % len(pattern)]]
+        parts.append(hop_tone(cfg, base, [0] * n_sym))
+    # 数据段：逐符号取 Gray 映射后的 m，按跳分组后整跳生成
+    ms = []
     for j in range(cfg["nd"]):
         sym = bits[j * cfg["nbits_hop"]:(j + 1) * cfg["nbits_hop"]]
-        m = gray_encode(int("".join(str(b) for b in sym), 2))
-        f = freqs[pattern[(k0 + cfg["ns"] + j) % len(pattern)]] + m * cfg["df"]
-        parts.append(hop_tone(cfg, f))
+        ms.append(gray_encode(int("".join(str(b) for b in sym), 2)))
+    for hop_i in range(cfg["nd_hop"]):
+        base = freqs[pattern[(k0 + cfg["ns"] + hop_i) % len(pattern)]]
+        group = ms[hop_i * n_sym:(hop_i + 1) * n_sym]
+        group += [0] * (n_sym - len(group))       # 末跳不足则补齐
+        parts.append(hop_tone(cfg, base, group))
     return np.concatenate(parts)
 
 
@@ -341,6 +358,7 @@ def add_jammer(wave, cfg, jsr_db, pattern, k0, freqs, rng, jam_f=None, jam_bw=No
     """
     n_hop = cfg["nsamp_hop"]
     n_on = cfg["nsamp_on"]
+    n_sym = cfg["nsamp_sym"]
     n_pre = preamble_length(cfg)
     n_seg = len(wave) - n_pre
     amp = 10.0 ** (jsr_db / 20.0)
@@ -348,15 +366,17 @@ def add_jammer(wave, cfg, jsr_db, pattern, k0, freqs, rng, jam_f=None, jam_bw=No
         jam_f = cfg["f_lo"] + 0.5 * (cfg["f_hi"] - cfg["f_lo"])
     if jam_bw is None:
         jam_bw = cfg["M"] * cfg["df"]
+    n_sym_hop = cfg["n_sym_hop"]
     for k in range(n_seg // n_hop):
         f = freqs[pattern[(k0 + k) % len(pattern)]]
-        # 干扰带覆盖该跳的子频点族时才算命中
+        # 干扰带覆盖该跳的子频点族时才算命中（命中则整跳内各符号都叠加）
         if abs(f + 0.5 * (cfg["M"] - 1) * cfg["df"] - jam_f) > jam_bw / 2.0:
             continue
         # 只叠加在发声段：保护间隔内本无信号，干扰方也按同一时隙网格工作
-        s0 = n_pre + k * n_hop
-        wave[s0:s0 + n_on] += amp * tone(cfg, jam_f, n_on) \
-            * np.exp(1j * rng.uniform(0, 2 * np.pi))
+        for j in range(n_sym_hop):
+            s0 = n_pre + k * n_hop + j * n_sym
+            wave[s0:s0 + n_on] += amp * tone(cfg, jam_f, n_on) \
+                * np.exp(1j * rng.uniform(0, 2 * np.pi))
     return wave
 
 
@@ -511,8 +531,8 @@ def run_frame(esn0_db, scenario, opts, rng, r_repeat=None, n_f=None, hop0=None):
     cfg = CONFIG
     base = cfg["f_hop0"] if hop0 is None else hop0
     freqs = (base + np.arange(cfg["n_f"] if n_f is None else n_f) * cfg["f_hop_step"])
-    pattern = hopping_sequence(cfg["ns"] + cfg["nd"] + 8, len(freqs), seed=cfg["seed"])
-    k0 = 2 if len(pattern) >= cfg["ns"] + cfg["nd"] + 3 else 0
+    pattern = hopping_sequence(cfg["ns"] + cfg["nd_hop"] + 8, len(freqs), seed=cfg["seed"])
+    k0 = 2 if len(pattern) >= cfg["ns"] + cfg["nd_hop"] + 3 else 0
 
     n_bits = cfg["nd"] * cfg["nbits_hop"]
     tx_bits = rng.integers(0, 2, n_bits)
@@ -548,6 +568,7 @@ def run_frame(esn0_db, scenario, opts, rng, r_repeat=None, n_f=None, hop0=None):
         sigma2 = max(float(np.percentile(pwr, 5)), 1e-12)
 
     n_hop = cfg["nsamp_hop"]
+    n_sym = cfg["nsamp_sym"]
     if opts.get("ideal_sync"):
         tau_hat, k0_hat = 0, k0
     else:
@@ -574,12 +595,15 @@ def run_frame(esn0_db, scenario, opts, rng, r_repeat=None, n_f=None, hop0=None):
                 bank = NotchBank(cfg)
                 score = 0.0
                 for j in range(cfg["ns"]):
-                    s0 = n_idle + tau_hat + preamble_length(cfg, r_repeat) + j * n_hop
-                    seg = hop_on_seg(rx_l, s0, cfg)
-                    base = freqs[pattern[(cand + j) % len(pattern)]]
-                    brs = [base + m * cfg["df"] for m in range(cfg["M"])]
-                    env = bank.run(seg, brs)
-                    score += env[0]
+                    # 一跳含 n_sym_hop 个符号，同步字段各符号发 m=0；
+                    # 累加同一跳内各符号的支路 0 包络以充分利用已知图案
+                    base_j = freqs[pattern[(cand + j) % len(pattern)]]
+                    brs = [base_j + m * cfg["df"] for m in range(cfg["M"])]
+                    for si in range(cfg["n_sym_hop"]):
+                        s0 = (n_idle + tau_hat + preamble_length(cfg, r_repeat)
+                              + j * n_hop + si * n_sym)
+                        env = bank.run(hop_on_seg(rx_l, s0, cfg), brs)
+                        score += env[0]
                 if score > best:
                     best, k0_hat = score, cand
 
@@ -588,17 +612,20 @@ def run_frame(esn0_db, scenario, opts, rng, r_repeat=None, n_f=None, hop0=None):
 
     start = n_idle + tau_hat + preamble_length(cfg, r_repeat) + cfg["ns"] * n_hop
     rx_bits = []
+    n_sym_hop = cfg["n_sym_hop"]
     for j in range(cfg["nd"]):
-        s0 = start + j * n_hop
+        hop_i, sym_i = divmod(j, n_sym_hop)
+        s0 = start + hop_i * n_hop + sym_i * n_sym
         seg = hop_on_seg(rx_l, s0, cfg)
-        base = freqs[pattern[(k0_hat + cfg["ns"] + j) % len(pattern)]]
+        base = freqs[pattern[(k0_hat + cfg["ns"] + hop_i) % len(pattern)]]
         brs = [base + m * cfg["df"] for m in range(cfg["M"])]
         if opts.get("fft_demod"):
             env = fft_envelopes(seg, brs, cfg)
         else:
-            # 每个跳边界按式 (3-31) 重配支路参考频率；式 (3-28) 保证权值
-            # 在一个跳时隙内收敛，故各跳独立从零启动即可，无需跨跳搬运
-            # 一组与新频点并不匹配的旧权值。
+            # 每个符号按式 (3-31) 重配支路参考频率；式 (3-28) 保证权值
+            # 在 20 ms 发声段内收敛，故各符号独立从零启动即可，无需跨符号
+            # 搬运一组与新频点并不匹配的旧权值。同一跳内各符号共用基准
+            # 频率、仅 MFSK 索引不同，跳边界仍只重配一次。
             env = hop_envelopes(seg, brs, cfg)
         m_hat = int(np.argmax(env))
         if max(env) <= cfg["gamma_h"]:
@@ -740,12 +767,139 @@ C_B2 = "#4f6228"    # 单次前导
 C_B0 = "#7f7f7f"    # 理想同步
 
 
+def _stft_db(x, cfg, nfft, hop, pad=0.0):
+    """短时傅里叶变换（仅为出图，不参与指标统计）。
+
+    载频与子频点均远低于 fs/2，且信号带集中在 9--13 kHz，故对复解析信号
+    直接取 rfft 即可，无需先搬移载频。返回 (频率/kHz, 时间/ms, 幅度/dB)。
+    """
+    win = np.hanning(nfft)
+    frames = 1 + (len(x) - nfft) // hop
+    fr = np.arange(nfft // 2 + 1) * cfg["fs"] / nfft
+    keep = (fr >= cfg["f_lo"] - pad) & (fr <= cfg["f_hi"] + pad)
+    s = np.empty((int(keep.sum()), frames))
+    for j in range(frames):
+        seg = x[j * hop:j * hop + nfft] * win
+        spec = np.fft.fft(seg)[:nfft // 2 + 1]
+        s[:, j] = 20 * np.log10(np.abs(spec[keep]) / nfft + 1e-12)
+    # 用窗起点而非窗中心作时间轴，使能量包与真实时隙边界对齐
+    t = np.arange(frames) * hop / cfg["fs"] * 1e3
+    return fr[keep] / 1e3, t, s
+
+
+def fig_frame_waveform():
+    """图 3.10：仿真生成的一帧 SFH-MFSK 信号的时频与波形。
+
+    按式 (3-8) 的帧结构组帧：R 次重复 LFM 前导 + 同步字段 N_s 跳 + 数据段
+    N_d 个符号（每跳 n_s 个符号，折合 N_d/n_s 跳）。三个子图分别给出整帧时频图、
+    前导的瞬时频率随时间的变化，以及数据段 4 跳/8 符号的时频放大，用于说明
+    “前导覆盖唤醒不确定窗、跳边界落在符号边界上、同一跳两符号共用基准频率、
+    符号落在 f_h + m·df”这几条与后文同步/解调直接相关的结构特征。
+    """
+    cfg = CONFIG
+    freqs = hop_frequencies(cfg)
+    pattern = hopping_sequence(cfg["ns"] + cfg["nd_hop"], len(freqs), seed=cfg["seed"])
+    k0 = 0
+    rng = np.random.default_rng(20241203)
+    bits = rng.integers(0, 2, cfg["nd"] * cfg["nbits_hop"])
+    tx = build_frame(bits, pattern, k0, cfg, freqs)
+
+    n_pre = preamble_length(cfg)
+    n_hop, n_on = cfg["nsamp_hop"], cfg["nsamp_on"]
+    t_pre_end = n_pre / cfg["fs"] * 1e3
+    t_data = (n_pre + cfg["ns"] * n_hop) / cfg["fs"] * 1e3
+    t_end = len(tx) / cfg["fs"] * 1e3
+
+    fig = plt.figure(figsize=(6.6, 4.2))
+    gs = fig.add_gridspec(2, 2, height_ratios=[1.3, 1.0], hspace=0.62,
+                          wspace=0.30)
+
+    # (a) 整帧时频图：前导扫描、同步字段与数据段的跳变/子频点
+    ax = fig.add_subplot(gs[0, :])
+    fq, tt, s = _stft_db(tx, cfg, 1024, 256, pad=300.0)
+    vmax = float(np.percentile(s, 99.9))
+    ax.pcolormesh(tt, fq, s, shading="auto", cmap="viridis",
+                  vmin=vmax - 55.0, vmax=vmax)
+    for f in freqs:
+        ax.axhline(f / 1e3, ls=":", color="w", linewidth=0.5, alpha=0.7)
+    for x in (t_pre_end, t_data):
+        ax.axvline(x, ls="--", color="w", linewidth=0.7, alpha=0.85)
+    # 字段条：整数帧的字段划分在坐标区上方给出，避免与谱图内容互相遮挡
+    for lab, a, b in (("前导 $R{=}2$", 0.0, t_pre_end),
+                      ("同步 $N_s{=}2$ 跳", t_pre_end, t_data),
+                      ("数据段 $N_d{=}20$ 跳/40 符号", t_data, t_end)):
+        x0, x1 = a / t_end, b / t_end
+        ax.add_patch(plt.Rectangle((x0, 1.05), x1 - x0, 0.11,
+                                   transform=ax.transAxes, facecolor="w",
+                                   edgecolor="k", linewidth=0.5, clip_on=False))
+        ax.text(0.5 * (x0 + x1), 1.105, lab, transform=ax.transAxes,
+                ha="center", va="center", fontsize=5.8, color="k",
+                clip_on=False)
+    ax.set_xlim(0, t_end)
+    ax.set_ylim(cfg["f_lo"] / 1e3 - 0.3, cfg["f_hi"] / 1e3 + 0.3)
+    ax.set_xlabel("时间 / ms", fontsize=8)
+    ax.set_ylabel("频率 / kHz", fontsize=8)
+    ax.set_title("(a) 整帧时频图（白点线为跳频点表，虚线为字段边界）",
+                 fontsize=8.5, pad=22)
+    ax.tick_params(labelsize=7.5)
+
+    # (b) 前导的瞬时频率：R 次 LFM 扫描与保护间隔
+    ax = fig.add_subplot(gs[1, 0])
+    seg = tx[:n_pre]
+    inst = np.angle(seg[1:] * np.conj(seg[:-1])) * cfg["fs"] / (2 * np.pi) / 1e3
+    inst = np.where(np.abs(seg[:-1]) > 0.5, inst, np.nan)
+    t_seg = (np.arange(len(inst)) + 0.5) / cfg["fs"] * 1e3
+    ax.plot(t_seg, inst, color=C_N, linewidth=0.7)
+    for k in range(2):
+        s0 = (k * (cfg["tp"] + cfg["tgp"]) + cfg["tp"]) / cfg["fs"] * 1e3
+        ax.axvspan(s0, s0 + cfg["tgp"] * 1e3, color="k", alpha=0.12)
+    ax.annotate("$T_p=128$ ms", xy=(52, 9.30), fontsize=6.5, color=C_N)
+    ax.annotate("$T_{gp}=4$ ms", xy=(190, 12.75), fontsize=6.5, color="k")
+    ax.set_xlim(0, n_pre / cfg["fs"] * 1e3)
+    ax.set_ylim(8.7, 13.5)
+    ax.set_xlabel("时间 / ms", fontsize=8)
+    ax.set_ylabel("瞬时频率 / kHz", fontsize=8)
+    ax.set_title("(b) 前导：$R$ 次 LFM 扫描", fontsize=8.5)
+    ax.tick_params(labelsize=7.5)
+
+    # (c) 数据段 4 跳/8 符号放大：跳频基准由图案给出，子频点相对基准偏移
+    # 慢跳频下一跳含两个符号，故 4 跳即覆盖 8 个符号、时长 4*T_h = 240 ms
+    ax = fig.add_subplot(gs[1, 1])
+    s0 = n_pre + cfg["ns"] * n_hop
+    n_show_hop = 4
+    n_sym = cfg["nsamp_sym"]
+    fq, tt, s = _stft_db(tx[s0:s0 + n_show_hop * n_hop], cfg, 1024, 64, pad=300.0)
+    vmax = float(np.percentile(s, 99.9))
+    ax.pcolormesh(tt, fq, s, shading="auto", cmap="viridis",
+                  vmin=vmax - 55.0, vmax=vmax)
+    for f in freqs:
+        ax.axhline(f / 1e3, ls=":", color="w", linewidth=0.5, alpha=0.7)
+    # 细虚线为符号边界（T_s），粗虚线为跳边界（T_h）：显示两符号共用一跳基准
+    for j in range(2 * n_show_hop + 1):
+        bold = (j % cfg["n_sym_hop"] == 0)
+        ax.axvline(j * n_sym / cfg["fs"] * 1e3, ls="--", color="w",
+                   linewidth=1.0 if bold else 0.4, alpha=0.9 if bold else 0.5)
+    ax.set_ylim(cfg["f_lo"] / 1e3 - 0.3, cfg["f_hi"] / 1e3 + 0.4)
+    ax.set_xlabel("数据段内时间 / ms", fontsize=8)
+    ax.set_ylabel("频率 / kHz", fontsize=8)
+    ax.set_title("(c) 数据段 4 跳/8 符号放大（粗虚线为跳边界）", fontsize=8.5)
+    ax.tick_params(labelsize=7.5)
+
+    fig.savefig(os.path.join(FIGDIR, "sim_sfh_frame.pdf"))
+    plt.close(fig)
+    return dict(n_pre_ms=t_pre_end, t_data_ms=t_data, t_end_ms=t_end,
+                n_hops=cfg["ns"] + cfg["nd_hop"], n_sym_hop=cfg["n_sym_hop"],
+                hop_bases=[float(f) for f in freqs],
+                data_pattern=[int(x) for x in
+                              pattern[cfg["ns"]:cfg["ns"] + 8]])
+
+
 def fig_calibration():
-    """图 3.7：S1 校验与 Notch 支路包络收敛。"""
+    """图 3.11：S1 校验与 Notch 支路包络收敛。"""
     esn0 = np.arange(0, 22, 2.0)
     th = [pb_from_ps(theory_ser(x)) for x in esn0]
-    s1 = run_series(esn0, "S1", seed=1, tag="3.7 校准/Notch")
-    b1 = run_series(esn0, "S1", {"fft_demod": True}, seed=2, tag="3.7 校准/FFT")
+    s1 = run_series(esn0, "S1", seed=1, tag="3.11 校准/Notch")
+    b1 = run_series(esn0, "S1", {"fft_demod": True}, seed=2, tag="3.11 校准/FFT")
 
     fig, axes = plt.subplots(1, 2, figsize=(6.6, 2.7))
     ax = axes[0]
@@ -768,7 +922,7 @@ def fig_calibration():
     n_hop = cfg["nsamp_hop"]
     rng = np.random.default_rng(7)
     bits = rng.integers(0, 2, cfg["nd"] * cfg["nbits_hop"])
-    pattern = hopping_sequence(cfg["ns"] + cfg["nd"] + 8, len(freqs), seed=cfg["seed"])
+    pattern = hopping_sequence(cfg["ns"] + cfg["nd_hop"] + 8, len(freqs), seed=cfg["seed"])
     k0 = 2
     tx = build_frame(bits, pattern, k0, cfg, freqs)
     start = preamble_length(cfg) + cfg["ns"] * n_hop
@@ -801,9 +955,9 @@ def fig_calibration():
 
 
 def fig_channel():
-    """图 3.8：S1/S2/S3 的误码率与频偏引起的支路泄漏。"""
+    """图 3.12：S1/S2/S3 的误码率与频偏引起的支路泄漏。"""
     esn0 = np.arange(0, 22, 2.0)
-    res = {sc: run_series(esn0, sc, seed=3, tag=f"3.8 {sc}")
+    res = {sc: run_series(esn0, sc, seed=3, tag=f"3.12 {sc}")
            for sc in ("S1", "S2", "S3")}
 
     fig, axes = plt.subplots(1, 2, figsize=(6.6, 2.7))
@@ -857,7 +1011,7 @@ def fig_channel():
 
 
 def fig_jamming():
-    """图 3.9：S4 下跳频与固定载频的抗干扰对比。
+    """图 3.13：S4 下跳频与固定载频的抗干扰对比。
 
     B3 取 N_f=1，且把该唯一频点放在干扰带内（干扰方自然会挑对它最有力的
     驻留频点），这才是“无频率分集”的真实最坏情形。N_f=2 居中，用来显示
@@ -912,12 +1066,12 @@ def fig_jamming():
 
 
 def fig_ablation():
-    """图 3.10：四组对照的消融。"""
+    """图 3.14：四组对照的消融。"""
     esn0 = np.arange(0, 22, 2.0)
-    base = run_series(esn0, "S3", seed=6, tag="3.10 本文方案")
-    b0 = run_series(esn0, "S3", {"ideal_sync": True}, seed=7, tag="3.10 B0 理想同步")
-    b1 = run_series(esn0, "S3", {"fft_demod": True}, seed=8, tag="3.10 B1 频谱解调")
-    b2 = run_series(esn0, "S3", seed=9, tag="3.10 B2 单次前导", r_repeat=1)
+    base = run_series(esn0, "S3", seed=6, tag="3.14 本文方案")
+    b0 = run_series(esn0, "S3", {"ideal_sync": True}, seed=7, tag="3.14 B0 理想同步")
+    b1 = run_series(esn0, "S3", {"fft_demod": True}, seed=8, tag="3.14 B1 频谱解调")
+    b2 = run_series(esn0, "S3", seed=9, tag="3.14 B2 单次前导", r_repeat=1)
 
     fig, axes = plt.subplots(1, 2, figsize=(6.6, 2.7))
     ax = axes[0]
@@ -959,7 +1113,7 @@ def fig_ablation():
 
 
 def fig_notch():
-    """图 3.11：并行四通道 Notch 滤波器对 9/10/11/12 kHz 子频点的提取。
+    """图 3.8：并行四通道 Notch 滤波器对 9/10/11/12 kHz 子频点的提取。
 
     四路支路的参考频率取频点表 f_h + m·df（m = 0..3），输入为四个子频点
     按 30 ms 符号周期依次出现（20 ms 发声 + 10 ms 保护）的合成波，并叠加
@@ -971,12 +1125,14 @@ def fig_notch():
     cfg = CONFIG
     base = cfg["f_hop0"]
     brs = [base + m * cfg["df"] for m in range(cfg["M"])]
-    n_on, n_hop = cfg["nsamp_on"], cfg["nsamp_hop"]
+    n_on, n_sym = cfg["nsamp_on"], cfg["nsamp_sym"]
     esn0_db = 20.0
     rng = np.random.default_rng(20241130)
 
-    # 合成输入：一个符号周期一个子频点，发声段为单音，其余为保护间隔
-    d = np.concatenate([hop_tone(cfg, brs[m]) for m in range(cfg["M"])])
+    # 合成输入：一连 4 个符号，每符号一个子频点；慢跳频下一跳两符号，
+    # 故取两跳（共 4 符号）以覆盖 M=4 的全部子频点。
+    d = np.concatenate([hop_tone(cfg, cfg["f_hop0"], [0, 1]),
+                        hop_tone(cfg, cfg["f_hop0"], [2, 3])])
     d = add_awgn(d, cfg, esn0_db, rng)
 
     n = len(d)
@@ -991,7 +1147,7 @@ def fig_notch():
     e_all = d - y_all
     env_sym = []
     for m in range(cfg["M"]):
-        env_sym.append(NotchBank(cfg).run(d[m * n_hop:m * n_hop + n_on], brs))
+        env_sym.append(NotchBank(cfg).run(d[m * n_sym:m * n_sym + n_on], brs))
 
     ax = axes[0][0]
     ax.plot(t_ms, d.real, color="#b0b0b0", linewidth=0.4, label="输入 $d(k)$")
@@ -1030,8 +1186,8 @@ def fig_notch():
         ax.plot(t_ms, tr[:, m], linewidth=0.8,
                 label=r"$H_%d$（%g kHz）" % (m + 1, brs[m] / 1e3))
     for m in range(cfg["M"]):
-        ax.axvspan(m * n_hop / cfg["fs"] * 1e3,
-                   (m * n_hop + n_on) / cfg["fs"] * 1e3, color="k", alpha=0.05)
+        ax.axvspan(m * n_sym / cfg["fs"] * 1e3,
+                   (m * n_sym + n_on) / cfg["fs"] * 1e3, color="k", alpha=0.05)
     ax.set_xlim(seg_lim)
     ax.set_ylim(0, 1.95)
     ax.set_xlabel("时间 / ms", fontsize=8)
@@ -1064,26 +1220,33 @@ def fig_notch():
 
 def report(out):
     """把正文要引用的数值打印出来，便于逐条核对，不写入正文。"""
+    fw = out["frame_waveform"]
+    print("\n--- 图 3.10 帧结构 ---")
+    print(f"  前导 {fw['n_pre_ms']:.0f} ms / 同步字段至 "
+          f"{fw['t_data_ms']:.0f} ms / 帧尾 {fw['t_end_ms']:.0f} ms，"
+          f"共 {fw['n_hops']} 跳（每跳 {fw['n_sym_hop']} 符号）")
+    print(f"  跳频点表 {fw['hop_bases']} Hz，数据段前 8 跳图案索引 "
+          f"{fw['data_pattern']}")
     cal = out["calibration"]
-    print("\n--- 图 3.7(a) S1 校验（Pb）---")
+    print("\n--- 图 3.11(a) S1 校验（Pb）---")
     for x, t, s1, b1 in zip(cal["esn0"], cal["theory"], cal["s1"], cal["b1"]):
         print(f"  {x:5.1f} dB  理论={t:.4e}  Notch={s1:.4e}  FFT={b1:.4e}")
     ch = out["channel"]
-    print("\n--- 图 3.8(a) S1/S2/S3（Pb）---")
+    print("\n--- 图 3.12(a) S1/S2/S3（Pb）---")
     for i, x in enumerate(ch["esn0"]):
         print(f"  {x:5.1f} dB  S1={ch['pb']['S1'][i]:.4e} "
               f"S2={ch['pb']['S2'][i]:.4e} S3={ch['pb']['S3'][i]:.4e}")
-    print("\n--- 图 3.8(b) 频偏泄漏 ---")
+    print("\n--- 图 3.12(b) 频偏泄漏 ---")
     for o, l in zip(ch["offs"][::5], ch["leak"][::5]):
         print(f"  偏 {o:4d} Hz  占比 {l:.3f}")
     jm = out["jamming"]
-    print(f"\n--- 图 3.9 JSR 扫变（S4，Es/N0={jm['esn0']:g} dB）---")
+    print(f"\n--- 图 3.13 JSR 扫变（S4，Es/N0={jm['esn0']:g} dB）---")
     for i, j in enumerate(jm["jsr"]):
         print(f"  {j:4d} dB  Pb 跳频4={jm['pb_hop'][i]:.4e} 跳频2={jm['pb_half'][i]:.4e} "
               f"固定={jm['pb_fix'][i]:.4e}  Pframe 跳频4={jm['pf_hop'][i]:.3f} "
               f"跳频2={jm['pf_half'][i]:.3f} 固定={jm['pf_fix'][i]:.3f}")
     ab = out["ablation"]
-    print("\n--- 图 3.10 消融（S3）---")
+    print("\n--- 图 3.14 消融（S3）---")
     for i, x in enumerate(ab["esn0"]):
         print(f"  {x:5.1f} dB  S={ab['pb']['S'][i]:.4e} B0={ab['pb']['B0'][i]:.4e} "
               f"B1={ab['pb']['B1'][i]:.4e} B2={ab['pb']['B2'][i]:.4e}  "
@@ -1097,7 +1260,8 @@ def main():
           f"{_n_workers()} 进程并行", flush=True)
     out = {}
     t_all = time.time()
-    for name, fn in (("notch", fig_notch), ("calibration", fig_calibration),
+    for name, fn in (("frame_waveform", fig_frame_waveform),
+                     ("notch", fig_notch), ("calibration", fig_calibration),
                      ("channel", fig_channel),
                      ("jamming", fig_jamming), ("ablation", fig_ablation)):
         print(f"\n[sim] ===== {name} 开始 =====", flush=True)
