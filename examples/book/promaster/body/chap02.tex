@@ -18,7 +18,7 @@
 \section{声学释放器工作条件与硬件约束}[Operating Conditions and Hardware Constraints]
 \label{sec:chap02_hw}
 
-本研究以声学释放器为应用背景。其基本工作方式为：甲板单元经吊放电缆驱动水声换能器，向布放于海底的水下机发送遥控指令；水下机应答后，甲板单元据往返时延估算距离，指令与测距共用同一条声学链路。水下机由浮标、海底仪器设备、声学释放器和沉块串接而成，平时由沉块配重坐底；收到释放指令后释放机构脱开，浮标带动海底仪器设备上浮，沉块留在原处。系统组成与信号流向见图~\ref{fig:chap02_release_schematic}。
+本文以声学释放器为应用背景。其基本工作方式为：甲板单元经吊放电缆驱动水声换能器，向布放于海底的水下机发送遥控指令；水下机应答后，甲板单元据往返时延估算距离，指令与测距共用同一条声学链路。水下机由浮标、海底仪器设备、声学释放器和沉块串接而成，平时由沉块配重坐底；收到释放指令后释放机构脱开，浮标带动海底仪器设备上浮，沉块留在原处。系统组成与信号流向见图~\ref{fig:chap02_release_schematic}。
 
 \begin{figure}[htbp]
   \centering
@@ -69,13 +69,11 @@
 \label{sec:chap02_multipath}
 
 声波在海面与海底之间的多次反射、水体内部折射以及不同声线路径的到达时间差异，共同形成多径传播。设第 $i$ 条路径的幅度为 $\alpha_i$、时延为 $\tau_i$，则信道冲激响应可表示为
-
 \begin{chap02equation}
   h(t) = \sum_{i=1}^{L} \alpha_i \delta(t-\tau_i),
   \label{eq:channel_ir}
 \end{chap02equation}
 其中 $L$ 为有效路径数。实际水声信道中的传播路径受海面、海底和水体声速结构共同影响，传播与散射机制具有明显的环境依赖性，难以用单一的理想信道模型完全描述\cite{kilfoyleStateArtUnderwater2000,vanWalreePropagationScatteringEffects2013}。多径扩展程度通常用最大时延扩展 $\tau_{\max}$ 描述，对应的相干带宽为
-
 \begin{chap02equation}
   B_c \approx \frac{1}{\tau_{\max}}.
   \label{eq:coherence_bw}
@@ -95,14 +93,12 @@
 \subsection{时变特性与多普勒影响}
 
 当发射端与接收端存在相对径向速度 $v$，载频为 $f_c$，等效声速为 $c$ 时，多普勒频移近似为
-
 \begin{chap02equation}
   \Delta f_d \approx \frac{v}{c}f_c.
   \label{eq:doppler}
 \end{chap02equation}
 
 在水声长帧与宽带传输中，相对运动不仅表现为载频频移 $\Delta f_d$，更在时域上表现为整段波形的时间尺度伸缩（时缩因子 $\eta = 1 + v/c$），使长帧后段符号逐渐偏离接收端标称时隙网格。此外，海面起伏、内波和平台运动还会引起信道冲激响应的时变，其变化速率可用信道相干时间 $T_c$ 描述。为保证每跳内信道近似时不变，需满足
-
 \begin{chap02equation}
   T_h \ll T_c.
   \label{eq:slow_fading}
@@ -206,13 +202,11 @@
 MFSK 在每个符号周期内从 $M$ 个候选频点中选择一个发送；当符号映射为二进制分组且 $M$ 为 2 的整数次幂时，每符号可承载 $\log_2 M$ 比特。若频点满足设计的正交条件，接收端可采用非相干能量检测而不显式估计载波相位，这一性质正是 \S\ref{sec:chap02_fh_choice} 选用跳频时所要利用的：无需载波恢复即可逐驻留区间判决。需要指出，非相干检测并不意味着系统完全不受多普勒影响，频偏仍可能破坏子频点正交性并造成能量泄漏，因此实际系统仍需进行频偏容限设计和同步校正。
 
 在加性高斯白噪声信道下，采用非相干检测的正交 MFSK 误符号率可表示为
-
 \begin{chap02equation}
   P_s = \sum_{m=1}^{M-1} (-1)^{m+1}\binom{M-1}{m}\frac{1}{m+1}\exp\left(-\frac{m}{m+1}\frac{E_s}{N_0}\right),
   \label{eq:mfsk_ser}
 \end{chap02equation}
 其中 $E_s$ 为符号能量，$N_0$ 为噪声单边功率谱密度。当 $E_s/N_0$ 较大时，式~\eqref{eq:mfsk_ser}可近似为
-
 \begin{chap02equation}
   P_s \approx \frac{M-1}{2}\exp\left(-\frac{E_s}{2N_0}\right).
   \label{eq:mfsk_ser_approx}
@@ -221,7 +215,6 @@ MFSK 在每个符号周期内从 $M$ 个候选频点中选择一个发送；当�
 在固定符号周期下增大 $M$ 可提高每符号携带的信息量，但同时会改变频点间隔、带宽需求和检测条件；在固定信息速率下，改变 $M$ 也可能导致符号周期随映射方案变化。因此，$M$ 对误码率、频谱效率及多径敏感性的影响需在明确带宽和速率约束后通过分析或仿真确定。
 
 在频率选择性衰落信道下，各驻留区间经历近似独立的衰落，使不同跳之间的信号质量去相关。设单跳的瞬时信噪比为 $\gamma$，则慢跳频下未编码单符号的平均误符号率为
-
 \begin{chap02equation}
   \bar{P}_s = \int_{0}^{\infty} P_s(\gamma) p(\gamma)\,\mathrm{d}\gamma,
   \label{eq:average_ser}
@@ -244,7 +237,6 @@ MFSK 在每个符号周期内从 $M$ 个候选频点中选择一个发送；当�
 \subsection{往返时延测距原理}
 
 设甲板单元发送询问信号的时刻为 $t_1$，水下机接收到首达径的时刻为 $t_2$，完成处理后于 $t_3$ 发出应答，甲板单元于 $t_4$ 接收应答首达径。则
-
 \begin{chap02equation}
   t_4-t_1=\tau_{\mathrm{up}}+\tau_{\mathrm{proc}}+\tau_{\mathrm{down}},
   \label{eq:rtt_model}
@@ -256,7 +248,6 @@ $\Delta\tau=(t_4-t_1)-\hat{\tau}_{\mathrm{proc}}$。
 \subsection{声线弯曲与声速修正}
 
 在声速剖面非均匀的水体中，声线按 Snell 定律发生折射；本文采用的角度定义和相应慢度形式需与第 4 章推导保持一致，即
-
 \begin{chap02equation}
   \frac{\cos\theta(z)}{c(z)} = \text{const},
   \label{eq:snell}

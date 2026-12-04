@@ -4145,7 +4145,7 @@ FUNCTION {int.to.fix}
 FUNCTION {presort}
 { type$ "gbt7714bstctl" =
     {
-      "_    "
+      " "
       seq.num  int.to.fix
     }
     { set.entry.lang
@@ -4154,9 +4154,7 @@ FUNCTION {presort}
       #0 'require.url :=
       check.electronic
       calc.label
-      label sortify
-      "    "
-      *
+      ""
       seq.num #1 + 'seq.num :=
       seq.num  int.to.fix
     }

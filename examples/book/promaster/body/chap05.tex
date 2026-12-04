@@ -97,7 +97,7 @@
 
 通信算法的嵌入式实现围绕信号采集、跳频/符号时序控制、三段式同步与并行自适应 Notch 滤波器组解调展开，目标主控为 STM32H750VBT6。利用直接存储器访问（Direct Memory Access, DMA）与乒乓缓存流水机制可使信号采样与逐点滤波解调并行推进；自适应 Notch 滤波器组的定点化实现与多通道参数整定可参照既有工程方案\cite{FuJinDuoTongDaoZiGuaYingXianBoLuBoQiZuSheJiJiXingNengFenXi2007,ZhuFengYiZhongJiYuDuoTongDaoNotchLuBoQiDeTongXinFangFa2019}，其输入采样格式、缓存长度及实时率边界则与第 3 章仿真保持统一口径。
 
-遥控指令的解码流程如图~\ref{fig:chap05_cmd_decode} 所示，它对应同步捕获之后直至输出控制命令码的完整处理链路。同步完成后，帧起点与跳频图案相位 $\hat k_0$ 均已锁定，解码环节据此重构跳频序列与帧内跳边界网格 $t_l$，并按第 3 章式~\eqref{eq:chap03_branch_freq} 在每个跳边界将 Notch 支路参考频率重配至 $f_h(l)+m\Delta f$（每跳内 $n_s=2$ 个符号共用同一组参考频点）；随后在每个符号发声段起始处独立初始化支路权值，跳过前半段收敛暂态后统计稳态包络均值 $\bar H_i$（式~\eqref{eq:chap03_notch_envelope}），依据最大支路与门限联合判据~\eqref{eq:chap03_notch_decision} 判决 $M$ 进制符号，再经 Gray 反映射恢复比特流。
+遥控指令的解码流程如图~\ref{fig:chap05_cmd_decode} 所示，它对应同步捕获之后直至输出控制命令码的完整处理链路。同步完成后，帧起点与跳频图案相位 $\hat k_0$ 均已锁定，解码环节据此重构跳频序列与帧内跳边界网格 $t_l$，并按第 3 章式~\eqref{eq:chap03_branch_freq} 在每个跳边界将 Notch 支路参考频率重配至 $f_h(l)+m\Delta f$（每跳内 $n_s=2$ 个符号共用同一组参考频点）；随后在每个符号发声段起始处独立初始化支路权值，跳过前半段收敛暂态后统计稳态包络均值 $\bar H_i$（式~\eqref{eq:chap03_notch_envelope}），依据最大支路与门限联合判据式~\eqref{eq:chap03_notch_decision} 判决 $M$ 进制符号，再经 Gray 反映射恢复比特流。
 
 \begin{figure}[htbp]
   \centering
@@ -150,19 +150,19 @@
 
 \section{实验测试方案与平台状态分析}[Experimental Testing Scheme and Platform Status Analysis]
 
-声学释放器装备的功能验证通常遵循“实验室台架—室内水池—近海/外场试验”逐级递进的测试路径，并以规模化场次统计通信成功率和机械释放可靠性\cite{halonenDevelopmentLargeScaleTesting2024,WuShuangShengXueShiFangQiKongZhiXiTongZaiShenHaiQianBiaoZhongDeYingYong2024}。图~\ref{fig:chap05_testbed} 与图~\ref{fig:chap05_deployment} 展示了本课题依托的室内测试台架、水槽收发布置及船边水下装置下放条件，体现了样机软硬件联调与外场试验的工程基础；具体的水槽几何尺寸、收发间距、环境声速剖面及大规模统计试验日志有待后续试验阶段逐次补充。
+声学释放器装备的功能验证通常遵循“实验室台架—室内水池—近海/外场试验”逐级递进的测试路径，并以规模化场次统计通信成功率和机械释放可靠性\cite{halonenDevelopmentLargeScaleTesting2024,WuShuangShengXueShiFangQiKongZhiXiTongZaiShenHaiQianBiaoZhongDeYingYong2024}。图~\ref{fig:chap05_testbed} 与图~\ref{fig:chap05_deployment} 展示了本文依托的室内测试台架、水槽收发布置及船边水下装置下放条件，体现了样机软硬件联调与外场试验的工程基础；具体的水槽几何尺寸、收发间距、环境声速剖面及大规模统计试验日志有待后续试验阶段逐次补充。
 
 \begin{figure}[htbp]
   \centering
   \begin{minipage}[t]{0.48\linewidth}
     \centering
     \includegraphics[width=\linewidth]{figures/chap05fig/4f9d5ec96ff59e07eee6ee862c5999ad.JPG}
-    \par\smallskip (a) 室内测试台架
+    \par\smallskip {\wuhao\songti (a) 室内测试台架}
   \end{minipage}\hfill
   \begin{minipage}[t]{0.48\linewidth}
     \centering
     \includegraphics[width=\linewidth]{figures/chap05fig/8ec189146926776877bdd440e77d6472.JPG}
-    \par\smallskip (b) 水槽与设备布置
+    \par\smallskip {\wuhao\songti (b) 水槽与设备布置}
   \end{minipage}
   \bicaption[fig:chap05_testbed]{}{室内测试台架与水槽布置}{Fig.}{Laboratory test bench and tank arrangement}
 \end{figure}
@@ -270,7 +270,7 @@
       \centering
       \includegraphics[width=\linewidth,height=6cm,keepaspectratio]{figures/chap05fig/1a71fb6dd843ce8e402e2454a025979e.JPG}
     \end{minipage}
-    \par\smallskip (a) 待机状态
+    \par\smallskip {\wuhao\songti (a) 待机状态}
   \end{minipage}\hfill
   \begin{minipage}[t]{0.46\linewidth}
     \centering
@@ -278,7 +278,7 @@
       \centering
       \includegraphics[width=\linewidth,height=6cm,keepaspectratio]{figures/chap05fig/f1525364f0cebdd9d8c50aff05011e2a.JPG}
     \end{minipage}
-    \par\smallskip (b) 信号发射状态
+    \par\smallskip {\wuhao\songti (b) 信号发射状态}
   \end{minipage}
   \bicaption[fig:chap05_power_readings]{}{待机与发射状态下的电源仪表读数}{Fig.}{Power-supply readings in standby and transmission states}
 \end{figure}
