@@ -11,7 +11,7 @@
 \tikzset{
   notch arrow/.style={-latex, line width=0.5pt},
   notch bus/.style={line width=0.5pt},
-  notch nco/.style={draw, rectangle, minimum width=1.46cm, minimum height=0.86cm,
+  notch nco/.style={draw, rectangle, minimum width=1.62cm, minimum height=0.86cm,
     inner sep=0pt, line width=0.5pt, align=center, font=\scriptsize},
   notch fb/.style={-latex, dashed, line width=0.45pt},
   notch fbbus/.style={dashed, line width=0.45pt},
@@ -40,9 +40,9 @@
 \draw[notch arrow] (5.55,-3.30) -- (n-merge.south);
 
 % 四路参考支路：本地正交参考 → 自适应权值 → 支路求和 → 收集总线
-\foreach \i/\f/\Y in {1/9/3.30,2/10/1.10,3/11/-1.10,4/12/-3.30}{
-  % 本地正交振荡器：频率由本路候选频点决定，不接收 d(k)
-  \node[notch nco] (n-nco\i) at (0.50,\Y) {正交参考\\$f_{\i}=\f$\,kHz};
+\foreach \i/\f/\Y in {1/9.00/3.30,2/9.25/1.10,3/9.50/-1.10,4/9.75/-3.30}{
+  % 本地正交振荡器：频率由当前跳的候选子频点决定（以 f_h=9 kHz 为例），不接收 d(k)
+  \node[notch nco] (n-nco\i) at (0.42,\Y) {正交参考\\$f_{\i}=\f$\,kHz};
   \draw[notch arrow] (1.23,\Y+0.40) -- (2.40,\Y+0.40);
   \draw[notch arrow] (1.23,\Y-0.40) -- (2.40,\Y-0.40);
   % 参考名贴着箭线上方 / 下方，右端与权值框左缘对齐，与振荡器框留出净距

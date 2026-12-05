@@ -3,11 +3,14 @@
 % 走线原则：
 %   1. 主链自左向右单排推进：信息序列—MFSK 调制—跳频混频—信道叠加—接收混频—
 %      带通滤波—解调—判决输出，与式 (3-1)~(3-6) 的推导顺序一致，全图无回折走线。
-%   2. 两处本地载波均自下方竖直注入。发端载波同时含跳频基准频率与 MFSK 频偏，
-%      收端载波为本地参考；两支载波文字分别以东北、西北角锚定在混频器下方，
-%      使两条长公式向外侧伸出，而不在混频器正下方相互压盖。
-%   3. 信道叠加圆点的三路输入对应式 (3-5)：左上斜插多径求和项，竖直输入加性噪声，
-%      右上斜插外部干扰；三支箭头互不交叉，也不跨越主链。
+%   2. 两处本地载波均自下方竖直注入，公式以混频器所在竖轴居中（anchor=north），
+%      箭头的起点取公式顶边中点，使箭头正对公式中部而非落在公式一端。发端载波
+%      同时含跳频基准频率与 MFSK 频偏，公式较长，两支公式若同用 \footnotesize
+%      会在两混频器之间相互压盖，故统一改用 \scriptsize，在保持居中对称的同时
+%      留出间隙。
+%   3. 信道叠加圆点的三路输入对应式 (3-5)：多径求和式居中于圆点正上方，箭头自其
+%      底边中点竖直注入；加性噪声与外部干扰公式分列左右，箭头同样自各自公式的
+%      底边中点斜向汇入圆点；三支箭头互不交叉，也不跨越主链。
 %   4. 顶部三段花括号按“发射端—信道—接收端”划分，中间一段与叠加圆点严格对齐，
 %      表示多径、噪声与干扰在此汇入信道。
 \tikzset{
@@ -20,6 +23,7 @@
   fhm arr/.style={-latex, line width=0.5pt},
   fhm tag/.style={font=\footnotesize},
   fhm eq/.style={font=\footnotesize},
+  fhm eqs/.style={font=\scriptsize},
   fhm brace/.style={decorate, decoration={brace, amplitude=5pt, raise=3pt},
     line width=0.4pt}
 }
@@ -44,23 +48,24 @@
 \draw[fhm arr] (f-dem.east) -- (f-dst.west);
 
 % ---------------- 本地载波（下方注入） ----------------
-\draw[fhm arr] (4.85,-1.05) -- (f-mix1.south);
-\draw[fhm arr] (9.05,-1.05) -- (f-mix2.south);
-\node[fhm eq, anchor=north east] at (4.85,-1.12)
+\node[fhm eqs, anchor=north] (f-h) at (4.85,-1.12)
   {$h(t)=\cos\big[2\pi\big(f_h(k)+m_k\Delta f\big)t+\varphi_k\big]$};
-\node[fhm eq, anchor=north west] at (9.05,-1.12)
+\node[fhm eqs, anchor=north] (f-ck) at (9.05,-1.12)
   {$c_k(t)=\cos\big[2\pi f_h'(k)t+\phi_k'\big]$};
+\draw[fhm arr] (f-h.north) -- (f-mix1.south);
+\draw[fhm arr] (f-ck.north) -- (f-mix2.south);
 
 % ---------------- 信道输入（多径、噪声、干扰） ----------------
-% 三路输入分两排布置：多径求和式单独占上排并居中于叠加圆点，噪声与干扰占下排，
-% 使最宽的求和式完整落在“信道”括号范围内，而三条箭头仍互不交叉。
+% 三路输入以叠加圆点的竖轴为对称中心布置：多径求和式单独占上排并居中于圆点正上方，
+% 其宽度最大，可完整落在“信道”括号范围内；噪声与干扰分列左右下排，避开求和式的
+% 竖直箭头。三支箭头分别自对应公式的底边中点出发，互不交叉。
 \node[fhm eq, anchor=south] (f-mp) at (6.95,2.02)
   {$\sum_{\ell=1}^{L}\alpha_\ell s(t-\tau_\ell)\,e^{j2\pi\nu_\ell t}$};
-\draw[fhm arr] ([xshift=4pt]f-mp.south west) -- (6.72,0.325);
-\node[fhm tag, anchor=south] (f-n) at (6.95,1.30) {$n(t)$};
-\draw[fhm arr] (6.95,1.24) -- (f-sum.north);
-\node[fhm tag, anchor=south] (f-j) at (7.76,1.30) {$J(t)$};
-\draw[fhm arr] (7.66,1.22) -- (7.18,0.325);
+\draw[fhm arr] (f-mp.south) -- (f-sum.north);
+\node[fhm tag, anchor=south] (f-n) at (5.90,1.32) {$n(t)$};
+\draw[fhm arr] (f-n.south) -- (6.75,0.25);
+\node[fhm tag, anchor=south] (f-j) at (8.00,1.32) {$J(t)$};
+\draw[fhm arr] (f-j.south) -- (7.15,0.25);
 
 % ---------------- 发射端 / 信道 / 接收端 ----------------
 \draw[fhm brace] (0.13,2.62) -- (5.18,2.62);
