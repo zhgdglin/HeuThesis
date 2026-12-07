@@ -8,7 +8,7 @@
 %
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
-\chapter{声学释放器的软硬件平台搭建与功能验证}[Hardware and Software Platform Development and Functional Verification of an Acoustic Release System]
+\chapter{声学释放器软硬件平台搭建与验证}[Hardware and Software Platform Development and Functional Verification of an Acoustic Release System]
 \label{chap05}
 
 为检验前文所提 SFH-MFSK 水声通信算法与快速声线测距算法的工程可行性，本章面向深水声学释放器开展软硬件平台设计与功能验证研究。首先，确立由甲板单元、水下机、收发合置换能器与机械释放机构组成的系统总体架构及分层设计原则；其次，围绕低功耗值守与宽动态接收需求，完成基于 STM32H750VBT6 主控及 $9$--$13\,\mathrm{kHz}$ 分级模拟前端的水下机与甲板单元硬件平台设计；随后，构建休眠唤醒与乒乓缓存事件驱动的嵌入式软件架构，贯通遥控指令解码、固定延时应答与甲板端声线测距解算的部署流程并统一关键参数；最后，结合室内测试台架、水槽及船边下放条件，制定与仿真基准同口径的分项功能验证与记录规范，并对样机待机及发射状态的电源功耗特性开展实测观测。
@@ -49,7 +49,8 @@
 \begin{figure}[htbp]
   \centering
   \includegraphics[width=0.98\linewidth]{figures/chap05fig/图片2.jpg}
-  \bicaption[fig:chap05_board_photo]{}{控制板实物与接口标注}{Fig.}{Controller board and annotated interfaces}
+  \caption[控制板实物与接口标注]{控制板实物与接口标注}
+  \label{fig:chap05_board_photo}
 \end{figure}
 
 \subsection{甲板单元硬件设计}
@@ -70,7 +71,8 @@
 \begin{figure}[htbp]
   \centering
   \includegraphics[width=0.68\linewidth]{figures/chap05fig/IMG_3795.jpeg}
-  \bicaption[fig:chap05_deck_photo]{}{甲板单元操作面板}{Fig.}{Deck-unit control panel}
+  \caption[甲板单元操作面板]{甲板单元操作面板}
+  \label{fig:chap05_deck_photo}
 \end{figure}
 
 \section{软件方案与算法实现}[Software Design and Algorithm Implementation]
@@ -91,7 +93,7 @@
   \label{fig:chap05_sw_arch}
 \end{figure}
 
-图中主链为常驻流程，右侧支链为释放指令与测距两条处理分支。帧类型判决只按“释放指令—其他指令”的顺序串联进行，使释放类命令具有最高优先级：判定为释放指令时执行释放声学释放器并回收仪器，其余帧则按协议执行其他指令并发送应答。测距不单独占用一种帧类型，而是复用同步环节：在端侧解耦架构下，水下机侧在同步检测阶段由同步头相关峰提取测距时间戳 $t_2$ 并回送测距应答（记录 $t_3$），而后续的处理延时扣除与分层声线距离反演则在算力充裕的甲板单元完成，因此图中测距支链自“同步信号检测”直接引出并体现端到端处理次序。这一分派次序与第 2 章 \S\ref{sec:chap02_frame} 所述的字段组织相对应，释放类命令另需按 \S\ref{sec:chap02_ber} 的重复确认与软件互锁机制在协议层加强，以免单次偶发误码导致误动作。
+图中主链为常驻流程，右侧支链为释放指令与测距两条处理分支。帧类型判决只按“释放指令—其他指令”的顺序串联进行，使释放类命令具有最高优先级：判定为释放指令时执行释放声学释放器并回收仪器，其余帧则按协议执行其他指令并发送应答。测距不单独占用一种帧类型，而是复用同步环节：在端侧解耦架构下，水下机侧在同步检测阶段由同步头相关峰提取测距时间戳 $t_2$ 并回送测距应答（记录 $t_3$），而后续的处理延时扣除与分层声线距离反演则在算力充裕的甲板单元完成，因此图中测距支链自“同步信号检测”直接引出并体现端到端处理次序。这一分派次序与第 2 章~\ref{sec:chap02_frame}~节 所述的字段组织相对应，释放类命令另需按第~\ref{sec:chap02_ber}~节 的重复确认与软件互锁机制在协议层加强，以免单次偶发误码导致误动作。
 
 \subsection{通信算法实现}
 
@@ -108,11 +110,11 @@
   \label{fig:chap05_cmd_decode}
 \end{figure}
 
-比特流按第2章\S\ref{sec:chap02_frame}的字段边界拆分后，先作 CRC 校验，再核对地址字段与本机编号，两者任一不通过都丢弃本帧并返回监听，不在错误内容上继续执行。校验与地址核对均通过后解析命令字段，取出命令码与参数字节；对释放类关键命令，还须累计到规定的重复确认次数才输出，未达次数则等待后续帧而不改变当前状态。这一“先校验、后核对、再判决”的次序把通信正确识别与执行安全控制分开处理，是\S\ref{sec:chap02_ber}所述差错控制策略在实现上的落点。
+比特流按第2章~\ref{sec:chap02_frame}~节的字段边界拆分后，先作 CRC 校验，再核对地址字段与本机编号，两者任一不通过都丢弃本帧并返回监听，不在错误内容上继续执行。校验与地址核对均通过后解析命令字段，取出命令码与参数字节；对释放类关键命令，还须累计到规定的重复确认次数才输出，未达次数则等待后续帧而不改变当前状态。这一“先校验、后核对、再判决”的次序把通信正确识别与执行安全控制分开处理，是第~\ref{sec:chap02_ber}~节所述差错控制策略在实现上的落点。
 
 \subsection{测距与控制流程实现}
 
-测距解算流程立足甲板单元的端侧解耦实现角度，完整链路如图~\ref{fig:chap05_ranging_solve} 所示。与第 4 章的算法理论流程相衔接，实现层突出两处工程保护环节：其一是两段式处理延时扣除，要求同时具备出厂标称值 $\hat\tau_{\mathrm{proc}}$ 与现场近距离自校残差 $\delta\tau_{\mathrm{proc}}$（见第 4 章 \S\ref{sec:chap04_rtt}），任一标定参数缺失即由失败出口退出，避免使用未校准延时进行换算；其二是首达径判决，接收端不采用最大相关峰直接记时，而是依据第 4 章 \S\ref{sec:chap04_first_arrival} 的双参数门限判据锁定首达径并作抛物线插值细化，提取高精度时间戳 $t_4$。
+测距解算流程立足甲板单元的端侧解耦实现角度，完整链路如图~\ref{fig:chap05_ranging_solve} 所示。与第 4 章的算法理论流程相衔接，实现层突出两处工程保护环节：其一是两段式处理延时扣除，要求同时具备出厂标称值 $\hat\tau_{\mathrm{proc}}$ 与现场近距离自校残差 $\delta\tau_{\mathrm{proc}}$（见第 4 章~\ref{sec:chap04_rtt}~节），任一标定参数缺失即由失败出口退出，避免使用未校准延时进行换算；其二是首达径判决，接收端不采用最大相关峰直接记时，而是依据第 4 章~\ref{sec:chap04_first_arrival}~节 的双参数门限判据锁定首达径并作抛物线插值细化，提取高精度时间戳 $t_4$。
 
 \begin{figure}[htbp]
   \centering
@@ -130,7 +132,8 @@
 嵌入式实现中的核心参数配置如表~\ref{tab:embedded_params} 所示。通信与同步调制参数沿用第 3 章表~\ref{tab:chap03_sync_params} 与表~\ref{tab:chap03_sim_params} 的仿真基线，测距求解参数沿用第 4 章配置（$I_s=30$、$\varepsilon_t=1\,\mu\mathrm{s}$）；与模拟前端量化噪声及硬件固件周期相关的门限与延时标定参数需在整机联调时实测确定，表中记为“待实测标定”。
 
 \begin{table}[htbp]
-  \bicaption[tab:embedded_params]{}{嵌入式实现的参数配置}{Tab.}{Parameter configuration of embedded implementation}
+  \caption{嵌入式实现的参数配置}
+  \label{tab:embedded_params}
   \vspace{0.5em}\centering\wuhao
   \begin{tabular}{ccc}
     \toprule[1.5pt]
@@ -164,13 +167,15 @@
     \includegraphics[width=\linewidth]{figures/chap05fig/8ec189146926776877bdd440e77d6472.JPG}
     \par\smallskip {\wuhao\songti (b) 水槽与设备布置}
   \end{minipage}
-  \bicaption[fig:chap05_testbed]{}{室内测试台架与水槽布置}{Fig.}{Laboratory test bench and tank arrangement}
+  \caption[室内测试台架与水槽布置]{室内测试台架与水槽布置}
+  \label{fig:chap05_testbed}
 \end{figure}
 
 \begin{figure}[htbp]
   \centering
   \includegraphics[height=7cm,keepaspectratio]{figures/chap05fig/34f89240d582d5e7596be70aea4f2cc0.JPG}
-  \bicaption[fig:chap05_deployment]{}{船边水下装置下放现场}{Fig.}{Deployment of the underwater unit from a vessel}
+  \caption[船边水下装置下放现场]{船边水下装置下放现场}
+  \label{fig:chap05_deployment}
 \end{figure}
 
 面向工程验收需求，平台功能验证规划为五项独立测试：
@@ -182,15 +187,16 @@
   \item 机械释放执行机构在高可靠性重复确认与互锁逻辑下的动作安全性测试。
 \end{enumerate}
 
-为确立后续水池及外场试验与第 3、4 章仿真基准的统一评估口径，以下 \S\ref{sec:chap05_comm_tpl}--\S\ref{sec:chap05_cmp_tpl} 给出通信、测距、固定处理延时及仿真实测对照的标准化数据记录格式与示例（所列数值为非实测示例占位值，仅用于展示字段结构与误差统计口径，正式定稿须由后续实测原始记录替换）。
+为确立后续水池及外场试验与第 3、4 章仿真基准的统一评估口径，以下第~\ref{sec:chap05_comm_tpl}--\ref{sec:chap05_cmp_tpl}~节 给出通信、测距、固定处理延时及仿真实测对照的标准化数据记录格式与示例（所列数值为非实测示例占位值，仅用于展示字段结构与误差统计口径，正式定稿须由后续实测原始记录替换）。
 
-\subsection{通信性能测试记录格式（示例，非实测）}
+\subsection{通信性能测试记录格式示例}
 \label{sec:chap05_comm_tpl}
 
 表~\ref{tab:exp_comm} 规定了分场景通信成功率统计的记录格式（表中数值为示例占位值）。
 
 \begin{table}[htbp]
-  \bicaption[tab:exp_comm]{}{通信性能示例结果（非实测）}{Tab.}{Illustrative communication results (not measured)}
+  \caption{通信性能测试记录格式示例}
+  \label{tab:exp_comm}
   \vspace{0.5em}\centering\wuhao
   \begin{tabular}{cccc}
     \toprule[1.5pt]
@@ -203,12 +209,13 @@
   \end{tabular}
 \end{table}
 
-\subsection{测距性能测试记录格式（示例，非实测）}
+\subsection{测距性能测试记录格式示例}
 
 表~\ref{tab:exp_ranging} 规定了不同基准距离下估计均值、均方根误差与最大误差的记录格式（表中数值为示例占位值）。
 
 \begin{table}[htbp]
-  \bicaption[tab:exp_ranging]{}{测距性能示例结果（非实测）}{Tab.}{Illustrative ranging results (not measured)}
+  \caption{测距性能测试记录格式示例}
+  \label{tab:exp_ranging}
   \vspace{0.5em}\centering\wuhao
   \begin{tabular}{ccccc}
     \toprule[1.5pt]
@@ -221,12 +228,13 @@
   \end{tabular}
 \end{table}
 
-\subsection{固定处理延时标定记录格式（示例，非实测）}
+\subsection{固定处理延时标定记录格式示例}
 
 表~\ref{tab:proc_delay} 规定了水下机固定处理延时 $\tau_{\mathrm{proc}}$ 重复标定均值、标准差与最大偏差的记录格式（表中数值为示例占位值）。
 
 \begin{table}[htbp]
-  \bicaption[tab:proc_delay]{}{固定处理延时示例结果（非实测）}{Tab.}{Illustrative processing-delay results (not measured)}
+  \caption{固定处理延时标定记录格式示例}
+  \label{tab:proc_delay}
   \vspace{0.5em}\centering\wuhao
   \begin{tabular}{cccc}
     \toprule[1.5pt]
@@ -237,13 +245,14 @@
   \end{tabular}
 \end{table}
 
-\subsection{仿真基准与实测对照记录格式（示例，非实测）}
+\subsection{仿真基准与实测对照记录格式示例}
 \label{sec:chap05_cmp_tpl}
 
 表~\ref{tab:sim_vs_exp} 规定了同工况下第 3、4 章仿真基准与平台实测结果的对照格式（表中数值为示例占位值）。
 
 \begin{table}[htbp]
-  \bicaption[tab:sim_vs_exp]{}{仿真与示例数据对照（非实测）}{Tab.}{Illustrative simulation and measurement comparison (not measured)}
+  \caption{仿真与实测对照记录格式示例}
+  \label{tab:sim_vs_exp}
   \vspace{0.5em}\centering\wuhao
   \begin{tabular}{cccc}
     \toprule[1.5pt]
@@ -280,11 +289,13 @@
     \end{minipage}
     \par\smallskip {\wuhao\songti (b) 信号发射状态}
   \end{minipage}
-  \bicaption[fig:chap05_power_readings]{}{待机与发射状态下的电源仪表读数}{Fig.}{Power-supply readings in standby and transmission states}
+  \caption[待机与发射状态下的电源仪表读数]{待机与发射状态下的电源仪表读数}
+  \label{fig:chap05_power_readings}
 \end{figure}
 
 \begin{table}[htbp]
-  \bicaption[tab:power_release]{}{电源仪表单次显示读数}{Tab.}{Single readings shown by the power supply}
+  \caption{电源仪表单次显示读数}
+  \label{tab:power_release}
   \vspace{0.5em}\centering\wuhao
   \begin{tabular}{ccccc}
     \toprule[1.5pt]

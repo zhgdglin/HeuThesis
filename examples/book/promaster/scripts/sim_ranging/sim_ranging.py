@@ -56,45 +56,184 @@ import matplotlib.ticker as mticker
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 FIGDIR = os.path.join(ROOT, "figures")
+DATADIR = os.path.join(ROOT, "data")
 
 # --------------------------------------------------------------------------
-# 声速剖面（典型取值，非实测）
-#
-# 工作水深按系统设计指标取 1000 m，接收端深度 950 m。Munk 剖面的声速极小值
-# 位于约 1300 m，落在作业深度之下，故 z_a 至 z_b 范围内声速随深度单调减小，
-# 声线朝上弯曲，无转向点，与第 2 章“声速剖面决定声线弯曲方向”的描述一致。
+# 中国南海实测 CTD 剖面读取（NOAA WOD 原生 ASCII 格式 data/CTDO1111 + CSV 缓存）
+# 按第 2 章式 (2-5) Mackenzie 经验公式由温盐深 (T, S, z) 换算声速剖面 c(z)。
+# 主仿真剖面：WOD Cast 10461116（1999-05，19.00°N, 118.51°E，南海北部深水盆地，
+# 2001 个经质控实测深度层，深度覆盖 1.0–1979.4 m，垂向间距约 1 m）。
 # --------------------------------------------------------------------------
-# 本文采用的剖面简化点数。DM-EICPS 为贪心选点，距离偏差随 I_s 不严格单调，
-# I_s=20 恰落在细结构一侧的局部高点，故取处于稳定区的 I_s=30。
 IS_ADOPT = 30
+SCS_MAIN_UID = 10461116
+SCS_ALT_UID = 10458865
+
+
+def mackenzie_sound_speed(T, S, z):
+    """第 2 章式 (2-5)：Mackenzie 海水声速经验公式。"""
+    return (
+        1449.2
+        + 4.6 * T
+        - 0.055 * (T ** 2)
+        + 2.9e-4 * (T ** 3)
+        + (1.34 - 0.01 * T) * (S - 35.0)
+        + 0.016 * z
+    )
+
+
+def _r_wod_int(b, p):
+    if b[p] == "-":
+        return None, p + 1
+    n = int(b[p])
+    return (0, p + 1) if n == 0 else (int(b[p + 1 : p + 1 + n]), p + 1 + n)
+
+
+def _r_wod_real(b, p):
+    if b[p] == "-":
+        return None, p + 1
+    tot = int(b[p + 1])
+    prec = int(b[p + 2])
+    return int(b[p + 3 : p + 3 + tot]) / (10 ** prec), p + 3 + tot
+
+
+def load_scs_ctd_cast(uid=SCS_MAIN_UID):
+    """优先读取 data/scs_ctd_<uid>.csv 缓存；缺失时直接从 data/CTDO1111 解析并缓存。"""
+    cache_csv = os.path.join(DATADIR, f"scs_ctd_{uid}.csv")
+    if os.path.exists(cache_csv):
+        data = np.loadtxt(cache_csv, delimiter=",", skiprows=2)
+        return data[:, 0], data[:, 3]
+
+    wod_path = os.path.join(DATADIR, "CTDO1111")
+    with open(wod_path, "r", encoding="ascii") as f:
+        raw_lines = f.read().splitlines()
+
+    i = 0
+    while i < len(raw_lines):
+        l0 = raw_lines[i]
+        n_len = int(l0[1])
+        tot_b = int(l0[2 : 2 + n_len])
+        n_lines = (tot_b + 79) // 80
+        b = "".join(l.ljust(80) for l in raw_lines[i : i + n_lines])[:tot_b]
+        i += n_lines
+
+        p = 1
+        _, p = _r_wod_int(b, p)
+        cur_uid, p = _r_wod_int(b, p)
+        if cur_uid != uid:
+            continue
+
+        cc = b[p : p + 2]
+        p += 2
+        _, p = _r_wod_int(b, p)
+        yr, mo, dy = int(b[p : p + 4]), int(b[p + 4 : p + 6]), int(b[p + 6 : p + 8])
+        p += 8
+        _, p = _r_wod_real(b, p)
+        lat, p = _r_wod_real(b, p)
+        lon, p = _r_wod_real(b, p)
+        nlev, p = _r_wod_int(b, p)
+        p += 1
+        nvar = int(b[p : p + 2])
+        p += 2
+        vcodes = []
+        for _ in range(nvar):
+            vc, p = _r_wod_int(b, p)
+            p += 1
+            nmeta, p = _r_wod_int(b, p)
+            for _ in range(nmeta):
+                _, p = _r_wod_int(b, p)
+                _, p = _r_wod_real(b, p)
+            vcodes.append(vc)
+        for _ in range(3):
+            nb, p = _r_wod_int(b, p)
+            p += nb or 0
+
+        ti, si = vcodes.index(1), vcodes.index(2)
+        pts = []
+        for _ in range(nlev):
+            z, p = _r_wod_real(b, p)
+            p += 2
+            vs, fs = [], []
+            for _ in range(nvar):
+                v, p = _r_wod_real(b, p)
+                vf = "00"
+                if v is not None:
+                    vf = b[p : p + 2]
+                    p += 2
+                vs.append(v)
+                fs.append(vf)
+            if (
+                z is not None
+                and vs[ti] is not None
+                and vs[si] is not None
+                and fs[ti][0] == "0"
+                and fs[si][0] == "0"
+            ):
+                pts.append((z, vs[ti], vs[si]))
+
+        z_arr = np.array([row[0] for row in pts], float)
+        T_arr = np.array([row[1] for row in pts], float)
+        S_arr = np.array([row[2] for row in pts], float)
+        c_arr = mackenzie_sound_speed(T_arr, S_arr, z_arr)
+        os.makedirs(DATADIR, exist_ok=True)
+        with open(cache_csv, "w", encoding="utf-8") as out:
+            out.write(
+                f"# WOD Cast {uid}, country={cc}, date={yr:04d}-{mo:02d}-{dy:02d}, "
+                f"lat={lat:.4f}N, lon={lon:.4f}E, region=South China Sea\n"
+            )
+            out.write("depth_m,temp_C,salinity_PSU,sound_speed_ms\n")
+            for zv, Tv, Sv, cv in zip(z_arr, T_arr, S_arr, c_arr):
+                out.write(f"{zv:.2f},{Tv:.4f},{Sv:.4f},{cv:.4f}\n")
+        return z_arr, c_arr
+
+    raise KeyError(f"WOD cast {uid} not found in {wod_path}")
+
+
+_Z_SCS_MAIN, _C_SCS_MAIN = load_scs_ctd_cast(SCS_MAIN_UID)
+_Z_SCS_ALT, _C_SCS_ALT = load_scs_ctd_cast(SCS_ALT_UID)
+
+
 def profile_iso(z):
     return np.full_like(np.asarray(z, float), 1500.0)
 
 
-def profile_munk(z):
-    """Munk 深海剖面：声道轴 1300 m 处 1500 m/s；1000 m 以浅声速单调减小。"""
+def profile_scs_ctd(z):
+    """中国南海实测 CTD 剖面（WOD Cast 10461116，Mackenzie 公式换算）：
+    10 m 处 1540.95 m/s，950 m 处 1482.93 m/s，声道轴 1040.0 m（1482.50 m/s）。"""
+    z = np.asarray(z, float)
+    return np.interp(z, _Z_SCS_MAIN, _C_SCS_MAIN)
+
+
+def profile_scs_smooth(z):
+    """对南海实测 CTD 剖面作 60 m 滑动平均（滤除米级细结构，模拟历史平滑剖面）。"""
+    z_grid = np.arange(0.0, 1201.0, 1.0)
+    c_raw = np.interp(z_grid, _Z_SCS_MAIN, _C_SCS_MAIN)
+    win = 60
+    pad_l = win // 2
+    pad_r = win - 1 - pad_l
+    c_pad = np.pad(c_raw, (pad_l, pad_r), mode="edge")
+    c_smooth = np.convolve(c_pad, np.ones(win) / win, mode="valid")
+    return np.interp(np.asarray(z, float), z_grid, c_smooth)
+
+
+def profile_scs_alt(z):
+    """同海域另一实测 CTD 站位（WOD Cast 10458865，1998-04，19.01°N, 117.00°E）。"""
+    z = np.asarray(z, float)
+    return np.interp(z, _Z_SCS_ALT, _C_SCS_ALT)
+
+
+def profile_munk_ref(z):
+    """大洋 Munk 经验剖面（声道轴 1300 m 处 1500 m/s，仅作跨海域失配参照）。"""
     z = np.asarray(z, float)
     zeta = 2.0 * (z - 1300.0) / 1300.0
     return 1500.0 * (1.0 + 0.00737 * (zeta - 1.0 + np.exp(-zeta)))
 
 
 def profile_thermocline(z):
-    """强跃层剖面：表层约 1530 m/s，300 m 处降至 1482 m/s，其下缓慢回升。"""
+    """强跃层参照剖面：表层约 1530 m/s，300 m 处降至 1482 m/s，其下缓慢回升。"""
     z = np.asarray(z, float)
     upper = 1530.0 - 48.0 * np.tanh(z / 120.0) / np.tanh(2.5)
     lower = 1482.0 + 0.012 * (z - 300.0)
     return np.where(z <= 300.0, upper, lower)
-
-
-def profile_measured(z):
-    """模拟实测剖面：Munk 主轮廓叠加米级细结构（确定性扰动，可复现）。"""
-    z = np.asarray(z, float)
-    fine = (
-        1.6 * np.sin(2 * np.pi * z / 210.0)
-        + 0.9 * np.sin(2 * np.pi * z / 63.0 + 0.7)
-        + 0.45 * np.sin(2 * np.pi * z / 23.0 + 1.9)
-    )
-    return profile_munk(z) + fine
 
 
 def profile_positive(z):
@@ -120,8 +259,8 @@ def profile_channel(z):
 
 PROFILES = {
     "iso": ("常声速", profile_iso),
-    "munk": ("典型深海", profile_munk),
-    "thermo": ("强跃层", profile_thermocline),
+    "scs": ("南海实测 CTD", profile_scs_ctd),
+    "thermo": ("强跃层参照", profile_thermocline),
 }
 
 # 三类典型剖面：用于声线轨迹与收敛性验证（X.4.1）
@@ -276,7 +415,7 @@ def svp_bias_curve(is_list, z_top=10.0, z_bot=950.0, h_probe=SVP_PROBE_H):
     以原始全分层剖面在同一时延下的反演结果为基准逐点作差，再对探测距离取
     均方根；这样得到的偏差只反映简化本身，不含声速模型失配的影响。
     """
-    d, s = discretize(profile_measured, z_top, z_bot, 1.0)
+    d, s = discretize(profile_scs_ctd, z_top, z_bot, 1.0)
     tau = [tau_of_horizontal(Hp, z_top, z_bot, d, s) for Hp in h_probe]
     ref = [invert_horizontal(t, z_top, z_bot, d, s)[0][0] for t in tau]
     out = {}
@@ -293,7 +432,7 @@ def svp_bias_curve(is_list, z_top=10.0, z_bot=950.0, h_probe=SVP_PROBE_H):
 # --------------------------------------------------------------------------
 def fig_svp(z_top=10.0, z_bot=950.0, H=800.0):
     """剖面简化的几何形态与距离偏差，合并为双栏图 (a)(b)。"""
-    d, s = discretize(profile_measured, z_top, z_bot, 1.0)
+    d, s = discretize(profile_scs_ctd, z_top, z_bot, 1.0)
     ds, ss = dm_eicps(d, s, IS_ADOPT)
     ds2, ss2 = dm_eicps(d, s, 60)
 
@@ -312,11 +451,12 @@ def fig_svp(z_top=10.0, z_bot=950.0, H=800.0):
     ax.set_xlabel("声速 $s$ / (m·s$^{-1}$)")
     ax.set_ylabel("深度 $z$ / m")
     ax.grid(alpha=0.25, lw=0.4)
-    ax.legend(loc="upper left", fontsize=6.5)
-    ax.set_xlim(1495, 1545)
+    ax.legend(loc="upper left", fontsize=6.4, frameon=True,
+              facecolor="white", framealpha=0.90, edgecolor="none")
+    ax.set_xlim(1480, 1545)
     ax.text(0.02, 0.02, "(a)", transform=ax.transAxes, fontsize=9, va="bottom")
 
-    inset = ax.inset_axes([0.55, 0.42, 0.44, 0.30])
+    inset = ax.inset_axes([0.46, 0.12, 0.48, 0.36])
     lo, hi = 150.0, 320.0
     m = (d >= lo) & (d <= hi)
     inset.plot(s[m], d[m], "-", lw=0.8, color="0.62")
@@ -325,7 +465,8 @@ def fig_svp(z_top=10.0, z_bot=950.0, H=800.0):
     m3 = (ds >= lo) & (ds <= hi)
     inset.plot(ss[m3], ds[m3], "o-", ms=1.5, lw=0.8, color="#c0392b")
     inset.invert_yaxis()
-    inset.tick_params(labelsize=5.2, length=1.6, pad=1)
+    inset.set_xticks([1494, 1500, 1506])
+    inset.tick_params(labelsize=4.8, length=1.6, pad=1)
     inset.grid(alpha=0.3, lw=0.3)
 
     ax2.plot(is_list, bias, "o-", ms=3.0, lw=1.0, color="#c0392b")
@@ -349,8 +490,8 @@ def fig_svp(z_top=10.0, z_bot=950.0, H=800.0):
 # --------------------------------------------------------------------------
 def fig_monotone(za=10.0, zb=950.0):
     fig, axes = plt.subplots(1, 2, figsize=(6.2, 2.8))
-    colors = {"iso": "0.55", "munk": "#c0392b", "thermo": "#1f6f8b"}
-    styles = {"iso": "-", "munk": "-", "thermo": "--"}
+    colors = {"iso": "0.55", "scs": "#c0392b", "thermo": "#1f6f8b"}
+    styles = {"iso": "-", "scs": "-", "thermo": "--"}
     for key, (label, prof) in PROFILES.items():
         d, s = discretize(prof, za, zb, 2.0)
         tc, _ = theta_range(d, s)
@@ -377,7 +518,7 @@ def fig_monotone(za=10.0, zb=950.0):
 # 图：二分收敛
 # --------------------------------------------------------------------------
 def fig_bisect(za=10.0, zb=950.0, R=2000.0):
-    d, s = discretize(profile_munk, za, zb, 1.0)
+    d, s = discretize(profile_scs_ctd, za, zb, 1.0)
     tau = tau_of_range(R, za, zb, d, s)
     _, theta_opt, _, hist = invert_range(tau, za, zb, d, s)
 
@@ -425,9 +566,9 @@ def run_baselines(cfg=CONFIG):
     rng = np.random.default_rng(cfg["seed"])
     za, zb = cfg["za"], cfg["zb"]
     dz = zb - za
-    d_full, s_full = discretize(profile_munk, za, zb, 1.0)
+    d_full, s_full = discretize(profile_scs_ctd, za, zb, 1.0)
     d_simp, s_simp = dm_eicps(d_full, s_full, IS_ADOPT)
-    c_eq = equivalent_speed(profile_munk, za, zb)
+    c_eq = equivalent_speed(profile_scs_ctd, za, zb)
     c0 = 1500.0
 
     res = {k: [] for k in ("B0", "B1", "B2", "B3")}
@@ -462,7 +603,7 @@ def fig_baselines(res, cfg=CONFIG):
         axes[0].plot(H_list, rmse, ls, color=col, lw=1.1, label=lab)
         axes[1].plot(H_list, rel, ls, color=col, lw=1.1)
     axes[0].set_ylabel("水平距离 RMSE / m")
-    axes[1].set_ylabel("相对误差 / \\%")
+    axes[1].set_ylabel("相对误差 / %")
     for ax in axes:
         ax.set_xlabel("真实水平距离 $H$ / m")
         ax.set_yscale("log")
@@ -498,7 +639,7 @@ def fig_depth_interval(za=10.0, zb=950.0, R=2000.0, dz_step=1.0):
     z_b 变化（声线弧长近似守恒，几何与声线弯曲相互抵消），真正敏感的是水平
     距离 H，故两种区间同图给出。每次按新的 z_b 重新离散，因为 z_b 改变会同时
     改变累加层数与最后一层的截断位置。"""
-    d0, s0 = discretize(profile_munk, za, zb, dz_step)
+    d0, s0 = discretize(profile_scs_ctd, za, zb, dz_step)
     tau = tau_of_range(R, za, zb, d0, s0)
 
     dz_list = np.array([0, 1, 2, 3, 5, 8, 10, 15, 20, 30], float)
@@ -506,7 +647,7 @@ def fig_depth_interval(za=10.0, zb=950.0, R=2000.0, dz_step=1.0):
     for dz in dz_list:
         vals_R, vals_H = [], []
         for z in (zb - dz, zb + dz):
-            d, s = discretize(profile_munk, za, z, dz_step)
+            d, s = discretize(profile_scs_ctd, za, z, dz_step)
             theta = bisect(tau, d, s)[0]
             H, _ = forward(theta, d, s)
             vals_H.append(float(H[0]))
@@ -578,8 +719,8 @@ def fig_ray_paths(za=10.0, zb=950.0, R=2000.0, depth=1000.0, dz=1.0):
     (b) 反演解路径与同深度差的直线弦对比。剖面弯曲量很小，在全水深图上
         不可分辨，故单列此栏量化。
     """
-    d_deep, s_deep = discretize(profile_munk, za, depth, dz)
-    d, s = discretize(profile_munk, za, zb, dz)
+    d_deep, s_deep = discretize(profile_scs_ctd, za, depth, dz)
+    d, s = discretize(profile_scs_ctd, za, zb, dz)
     tau = tau_of_range(R, za, zb, d, s)
     theta_sol = float(bisect(tau, d, s)[0][0])
     H_sol, _ = forward(theta_sol, d, s)
@@ -651,8 +792,8 @@ def fig_ray_paths(za=10.0, zb=950.0, R=2000.0, depth=1000.0, dz=1.0):
               borderpad=0.25, labelspacing=0.3)
     ax.text(0.97, 0.95, "(b)", transform=ax.transAxes, fontsize=9,
             va="top", ha="right")
-    ax.annotate("声线比直线弦长\n（按弧线传播）", xy=(18, 330),
-                xytext=(70, 700), fontsize=7.0, color="0.3",
+    ax.annotate("声线比直线弦长\n（按弧线传播）", xy=(21.5, 195),
+                xytext=(6.2, 540), fontsize=7.0, color="0.3",
                 arrowprops=dict(arrowstyle="->", lw=0.55, color="0.5"))
 
     fig.tight_layout(w_pad=1.3)
@@ -709,9 +850,10 @@ def fig_typical_profiles(za=10.0, zb=950.0, H=2000.0):
     ax.set_xlabel("相对直线弦的前伸量 $\\Delta x$ / m")
     ax.set_ylabel("深度 $z$ / m")
     ax.grid(alpha=0.25, lw=0.4)
-    ax.legend(fontsize=6.4, loc="lower right")
-    ax.text(0.97, 0.06, "(b)", transform=ax.transAxes, fontsize=9,
-            va="bottom", ha="right")
+    ax.legend(fontsize=6.4, loc="lower right", frameon=True,
+              facecolor="white", framealpha=0.88, edgecolor="none")
+    ax.text(0.03, 0.05, "(b)", transform=ax.transAxes, fontsize=9,
+            va="bottom", ha="left")
 
     fig.tight_layout(w_pad=1.2)
     fig.savefig(os.path.join(FIGDIR, "sim_typical_profiles.pdf"))
@@ -785,7 +927,7 @@ def run_realtime(za=10.0, zb=950.0, H=800.0, n_rep=40):
     平台的绝对耗时须由第 5 章实测给出。逐层运算次数 $I_s\\cdot j$ 与平台
     无关，可直接用于换算，故两者同图给出。
     """
-    d_full, s_full = discretize(profile_measured, za, zb, 1.0)
+    d_full, s_full = discretize(profile_scs_ctd, za, zb, 1.0)
     Is_list = np.array([6, 8, 10, 12, 16, 20, 30, 40, 60, 80, 120, 940], float)
     H_probe = np.linspace(100.0, 1000.0, 10)
     tau_ref = [tau_of_horizontal(Hp, za, zb, d_full, s_full) for Hp in H_probe]
@@ -842,7 +984,9 @@ def fig_realtime(res):
 
     h1, l1 = ax.get_legend_handles_labels()
     h2, l2 = ax2.get_legend_handles_labels()
-    ax.legend(h1 + h2, l1 + l2, fontsize=6.6, loc="lower left")
+    ax.legend(h1 + h2, l1 + l2, fontsize=6.6, loc="lower left",
+              bbox_to_anchor=(0.02, 0.36), frameon=True,
+              facecolor="white", framealpha=0.92, edgecolor="none")
     fig.tight_layout()
     fig.savefig(os.path.join(FIGDIR, "sim_realtime.pdf"))
     plt.close(fig)
@@ -1050,15 +1194,16 @@ def fig_first_arrival(res, cfg=None):
     ax.set_yticklabels(["0", "100", "1000", "$10^4$"])
     ax.set_ylim(-60, 1.4e4)
     ax.grid(alpha=0.25, lw=0.4)
-    ax.legend(fontsize=6.2, loc="upper right", ncol=1, handlelength=1.3,
-              borderpad=0.2, labelspacing=0.15)
+    ax.legend(fontsize=6.2, loc="center right", ncol=1, handlelength=1.3,
+              borderpad=0.25, labelspacing=0.18,
+              frameon=True, facecolor="white", framealpha=0.90, edgecolor="none")
     ax.text(0.03, 0.05, "(b)", transform=ax.transAxes, fontsize=9, va="bottom")
 
     ax = axes[2]
     ax.plot(es, res["miss"], "o-", ms=3, lw=1.0, color="#1f6f8b", label="漏检")
     ax.plot(es, res["wrong"], "s--", ms=2.8, lw=1.0, color="#d68910", label="误锁后续路径")
     ax.set_xlabel("$E_s/N_0$ / dB")
-    ax.set_ylabel("比例 / \\%")
+    ax.set_ylabel("比例 / %")
     ax.set_ylim(-3, 103)
     ax.grid(alpha=0.25, lw=0.4)
     ax.legend(fontsize=6.2, loc="center right")
@@ -1078,7 +1223,7 @@ def run_efficiency(za=10.0, zb=950.0, R=2000.0, eps_list=None, Is_list=None):
     Is_list = np.array([6, 8, 10, 12, 16, 20, 30, 40, 60, 80, 120, 200, 400, 800, 940],
                        float) if Is_list is None else Is_list
 
-    d_full, s_full = discretize(profile_munk, za, zb, 1.0)
+    d_full, s_full = discretize(profile_scs_ctd, za, zb, 1.0)
     d_simp, s_simp = dm_eicps(d_full, s_full, IS_ADOPT)
     tau = tau_of_range(R, za, zb, d_full, s_full)
 
@@ -1153,11 +1298,11 @@ def fig_efficiency(res):
 # --------------------------------------------------------------------------
 def _depth_width(za, zb, R, dz, dz_step=1.0):
     """深度取 zb±δz 时斜距与水平距离的区间宽度（与 fig_depth_interval 同口径）。"""
-    d0, s0 = discretize(profile_munk, za, zb, dz_step)
+    d0, s0 = discretize(profile_scs_ctd, za, zb, dz_step)
     tau = tau_of_range(R, za, zb, d0, s0)
     vals_R, vals_H = [], []
     for z in (zb - dz, zb + dz):
-        d, s = discretize(profile_munk, za, z, dz_step)
+        d, s = discretize(profile_scs_ctd, za, z, dz_step)
         theta = bisect(tau, d, s)[0]
         H, _ = forward(theta, d, s)
         vals_H.append(float(H[0]))
@@ -1167,36 +1312,36 @@ def _depth_width(za, zb, R, dz, dz_step=1.0):
 
 def run_error_budget(za=10.0, zb=950.0, R=2000.0, dz_b=10.0, det=None):
     """在同一距离点上逐项打开误差源，给出各项独立贡献（R=2 km）。"""
-    d_munk, s_munk = discretize(profile_munk, za, zb, 1.0)
-    d_meas, s_meas = discretize(profile_measured, za, zb, 1.0)
-    d_therm, s_therm = discretize(profile_thermocline, za, zb, 1.0)
-    d20, s20 = dm_eicps(d_munk, s_munk, IS_ADOPT)
-    d6, s6 = dm_eicps(d_munk, s_munk, 6)
-    tau = tau_of_range(R, za, zb, d_munk, s_munk)
+    d_scs, s_scs = discretize(profile_scs_ctd, za, zb, 1.0)
+    d_smooth, s_smooth = discretize(profile_scs_smooth, za, zb, 1.0)
+    d_munk, s_munk = discretize(profile_munk_ref, za, zb, 1.0)
+    d30, s30 = dm_eicps(d_scs, s_scs, IS_ADOPT)
+    d6, s6 = dm_eicps(d_scs, s_scs, 6)
+    tau = tau_of_range(R, za, zb, d_scs, s_scs)
 
-    # 剖面失配：以另一条剖面作为“真值”生成时延，再用 Munk 剖面反演
+    # 剖面失配：以另一条剖面作为“真值”生成时延，再用南海实测 CTD 剖面反演
     def mismatch(dt, st):
         t = tau_of_range(R, za, zb, dt, st)
-        return abs(float(invert_range(t, za, zb, d_munk, s_munk)[0][0]) - R)
+        return abs(float(invert_range(t, za, zb, d_scs, s_scs)[0][0]) - R)
 
     # 检测误差：取误锁比例已归零的最低信噪比处的 RMS 时延误差
     det = run_first_arrival() if det is None else det
     i_op = int(np.argmin(np.abs(np.array(det["esn0"]) - OP_ESN0)))
     err_t = det["fa_rms_all"][i_op] * 1e-6
     err_det = abs(float(np.subtract(*invert_range(
-        np.array([tau - err_t, tau + err_t]), za, zb, d20, s20)[0][::-1]))) / 2.0
+        np.array([tau - err_t, tau + err_t]), za, zb, d30, s30)[0][::-1]))) / 2.0
 
     wR, wH = _depth_width(za, zb, R, dz_b)
     c0 = 1500.0
     items = [
         ("检测误差 @%.0f dB" % det["esn0"][i_op], err_det, "观测"),
-        ("简化 $I_s=%d$（剖面自身）" % IS_ADOPT, abs(float(invert_range(tau, za, zb, d20, s20)[0][0]) - R), "剖面简化"),
-        ("剖面细结构失配", mismatch(d_meas, s_meas), "剖面失配"),
+        ("简化 $I_s=%d$（剖面自身）" % IS_ADOPT, abs(float(invert_range(tau, za, zb, d30, s30)[0][0]) - R), "剖面简化"),
+        ("剖面细结构失配", mismatch(d_smooth, s_smooth), "剖面失配"),
         ("简化 $I_s=6$（剖面自身）", abs(float(invert_range(tau, za, zb, d6, s6)[0][0]) - R), "剖面简化"),
         ("深度 $\\delta z_b=%.0f$ m（斜距）" % dz_b, wR, "深度"),
         ("深度 $\\delta z_b=%.0f$ m（水平）" % dz_b, wH, "深度"),
         ("常声速模型", abs(c0 * tau - R), "模型失配"),
-        ("剖面跨海域失配", mismatch(d_therm, s_therm), "剖面失配"),
+        ("经验剖面跨海域失配", mismatch(d_munk, s_munk), "剖面失配"),
     ]
     items.sort(key=lambda kv: kv[1])
     return dict(labels=[k for k, _, _ in items], values=[v for _, v, _ in items],

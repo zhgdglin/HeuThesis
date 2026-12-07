@@ -11,7 +11,7 @@
 %               https://github.com/Li-Wenhui/HeuThesis.git
 %
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-\documentclass[type=master,profdegree=true,fontset=windows]{heuthesisbook}
+\documentclass[type=master,profdegree=true,researchtype=applicationresearch,fontset=windows]{heuthesisbook}
 % 此处选项中不要有空格
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 % 必填选项
@@ -49,14 +49,18 @@
 \usepackage{heuthesis}
 \usetikzlibrary{positioning,decorations.pathreplacing}
 
-% 学校规范（问题汇总第 18 条）：图题、表题用小四号宋体，子图题与表中文字用五号宋体。
-% 模板在 \@makecaption / \LT@makecaption 中硬编码了 \wuhao，故此处一并修正。
-\captionnamefont{\xiaosi}
-\captiontitlefont{\xiaosi}
-\makeatletter
-\patchcmd{\@makecaption}{\wuhao}{\xiaosi}{}{\typeout{HEU: caption font patch 1 failed}}
-\patchcmd{\LT@makecaption}{\wuhao}{\xiaosi}{}{\typeout{HEU: caption font patch 2 failed}}
-\makeatother
+% 修复 XeLaTeX + newtxmath 下 \left\lfloor \right\rfloor \left\lceil \right\rceil 竖线缺失
+% 注：newtxmath+amssymb 已占用 15/16 个数学符号字体槽，仅新增 1 个 cmex 可扩展定界符字体即可
+\DeclareSymbolFont{cmlargesymbols}{OMX}{cmex}{m}{n}
+\DeclareMathDelimiter{\lfloor}{\mathopen}{symbols}{"62}{cmlargesymbols}{"04}
+\DeclareMathDelimiter{\rfloor}{\mathclose}{symbols}{"63}{cmlargesymbols}{"05}
+\DeclareMathDelimiter{\lceil}{\mathopen}{symbols}{"64}{cmlargesymbols}{"06}
+\DeclareMathDelimiter{\rceil}{\mathclose}{symbols}{"65}{cmlargesymbols}{"07}
+
+% 学校《工程类硕士专业学位研究生学位论文写作规范》（§3.1 字体与字号）：
+% 正文为小四号宋体，正文图表题目及图表文字均为五号宋体（保持模板默认 \wuhao）。
+% 仅对 figure 环境图题底部做 -6bp 微调补偿，消除图题下方叠加正文首行顶空造成的额外留白（不影响表格表题）。
+\AtBeginEnvironment{figure}{\setlength{\belowcaptionskip}{-6bp}}
 
 \graphicspath{{figures/}}
 
@@ -94,7 +98,7 @@
 \include{back/conclusion}   % 结论
 
 \bibliographystyle{heuthesis}   % 参考文献样式
-\bibliography{reference}    % 参考文献数据库文件名
+\bibliography{reference,reference_extra}    % 参考文献数据库文件名（reference_extra 防 Zotero 自动导出覆盖）
 
 \include{back/publications}    % 所发文章
 \include{back/acknowledgements} %致谢
