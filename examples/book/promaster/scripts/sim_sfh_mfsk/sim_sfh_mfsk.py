@@ -42,7 +42,7 @@ plt.rcParams.update({
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
-FIGDIR = os.path.join(ROOT, "figures")
+FIGDIR = os.path.join(ROOT, "figures", "chap03fig")
 
 # --------------------------------------------------------------------------
 # 参数（正文表 3-4 的仿真取值）

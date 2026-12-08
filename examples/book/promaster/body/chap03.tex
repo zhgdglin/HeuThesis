@@ -128,7 +128,7 @@
 \begin{figure}[htbp]
  \centering
  \begin{tikzpicture}[x=1cm,y=1cm]
-  \input{figures/fh_math_model.tex}
+  \input{figures/chap03fig/fh_math_model.tex}
  \end{tikzpicture}
  \caption[跳频通信系统数学模型]{跳频通信系统数学模型}
  \label{fig:chap03_math_model}
@@ -274,7 +274,7 @@
 \begin{figure}[htbp]
  \centering
  \begin{tikzpicture}[x=1cm,y=1cm]
-  \input{figures/sync_flow_structure.tex}
+  \input{figures/chap03fig/sync_flow_structure.tex}
  \end{tikzpicture}
  \caption[同步处理流程]{同步处理流程}
  \label{fig:chap03_sync_flow}
@@ -303,7 +303,7 @@
 \begin{figure}[htbp]
  \centering
  \begin{tikzpicture}[x=1cm,y=1cm]
-  \input{figures/frame_preamble_timing.tex}
+  \input{figures/chap03fig/frame_preamble_timing.tex}
  \end{tikzpicture}
  \caption{前导与同步字段及数据段的时间关系}
  \label{fig:chap03_frame_preamble_timing}
@@ -412,7 +412,7 @@ LFM峰位给出的是时间参考，尚未确定跳频图案的相位。若对�
 \begin{figure}[htbp]
  \centering
  \begin{tikzpicture}[x=1cm,y=1cm]
-  \input{figures/four_channel_adaptive_notch_structure.tex}
+  \input{figures/chap03fig/four_channel_adaptive_notch_structure.tex}
  \end{tikzpicture}
  \caption[四通道并行自适应Notch滤波器结构]{四通道并行自适应 Notch 滤波器结构}
  \label{fig:chap03_four_channel_notch}
@@ -479,7 +479,7 @@ i^{*}, & \max_i\bar H_i>\gamma_H,\\
 
 \begin{figure}[htbp]
  \centering
- \includegraphics[width=0.95\linewidth]{sim_sfh_notch.pdf}
+ \includegraphics[width=0.95\linewidth]{chap03fig/sim_sfh_notch.pdf}
  \caption[并行四通道Notch滤波器对四路子频点的提取]{并行四通道Notch滤波器对四路子频点的提取}
  \label{fig:chap03_notch_demo}
 \end{figure}
@@ -492,7 +492,7 @@ i^{*}, & \max_i\bar H_i>\gamma_H,\\
 \begin{figure}[htbp]
  \centering
  \begin{tikzpicture}[x=1cm,y=1cm]
-  \input{figures/sim_chain_structure.tex}
+  \input{figures/chap03fig/sim_chain_structure.tex}
  \end{tikzpicture}
  \caption[通信仿真链路结构]{通信仿真链路结构}
  \label{fig:chap03_sim_chain}
@@ -504,7 +504,7 @@ i^{*}, & \max_i\bar H_i>\gamma_H,\\
 
 \begin{figure}[htbp]
  \centering
- \includegraphics[width=0.95\linewidth]{sim_sfh_frame.pdf}
+ \includegraphics[width=0.95\linewidth]{chap03fig/sim_sfh_frame.pdf}
  \caption[仿真生成的一帧 SFH-MFSK 信号]{仿真生成的一帧 SFH-MFSK 信号}
  \label{fig:chap03_frame_waveform}
 \end{figure}
@@ -634,7 +634,7 @@ $T_{\mathrm{proc}}$为在一个跳时隙内完成“同步量更新—支路重�
 
 \begin{figure}[htbp]
  \centering
- \includegraphics[width=0.95\linewidth]{sim_sfh_calibration.pdf}
+ \includegraphics[width=0.95\linewidth]{chap03fig/sim_sfh_calibration.pdf}
  \caption[S1场景的解调校验与支路包络收敛]{S1场景的解调校验与支路包络收敛}
  \label{fig:chap03_calibration}
 \end{figure}
@@ -648,7 +648,7 @@ S2与S3在$8\,\mathrm{dB}$以下略低于S1（如$6\,\mathrm{dB}$处$2.94\times1
 图~\ref{fig:chap03_channel}(b)单独考察残余频偏对支路能量占比的影响。取$\Delta f=250\,\mathrm{Hz}$，以单音加$30\,\mathrm{dB}$信噪比输入，残余频偏在$120\,\mathrm{Hz}$以内时正确支路的能量占比维持在$1.0$；超过$\Delta f/2=125\,\mathrm{Hz}$后迅速下降，$200\,\mathrm{Hz}$时为$0.35$，$240\,\mathrm{Hz}$时降至最低点$0.18$，此后随频偏继续增大而回升，$300\,\mathrm{Hz}$时为$0.23$。回升是因为支路频率固定、而输入频率已越过相邻支路，能量转移到下一支路后被相邻支路捕获，属于NLMS支路的正常行为，但此时判决已落在错误支路上。该图说明两点：其一，式~\eqref{eq:chap03_min_frequency_spacing}的频点最小间隔$d_f$（此处即$\Delta f$）相对最大预期频偏必须留有$\Delta f/2$的余量，本配置即$\pm125\,\mathrm{Hz}$；其二，仅靠自适应权值不能补偿超出半间隔的频偏，仍需式~\eqref{eq:chap03_doppler_scale}的时缩修正先将其压缩到半间隔以内。
 \begin{figure}[htbp]
  \centering
- \includegraphics[width=0.95\linewidth]{sim_sfh_channel.pdf}
+ \includegraphics[width=0.95\linewidth]{chap03fig/sim_sfh_channel.pdf}
  \caption[多径与时缩对误码率的影响及频偏引起的支路泄漏]{多径与时缩对误码率的影响及频偏引起的支路泄漏}
  \label{fig:chap03_channel}
 \end{figure}
@@ -663,7 +663,7 @@ S2与S3在$8\,\mathrm{dB}$以下略低于S1（如$6\,\mathrm{dB}$处$2.94\times1
 
 \begin{figure}[htbp]
  \centering
- \includegraphics[width=0.95\linewidth]{sim_sfh_jamming.pdf}
+ \includegraphics[width=0.95\linewidth]{chap03fig/sim_sfh_jamming.pdf}
  \caption[窄带干扰下跳频点数对误码率与完整帧成功率的影响]{窄带干扰下跳频点数对误码率与完整帧成功率的影响}
  \label{fig:chap03_jamming}
 \end{figure}
@@ -680,7 +680,7 @@ B2 的 $P_{\mathrm{frame}}$ 在 $16\,\mathrm{dB}$ 以上高于本文方案（$0.
 
 \begin{figure}[htbp]
  \centering
- \includegraphics[width=0.95\linewidth]{sim_sfh_ablation.pdf}
+ \includegraphics[width=0.95\linewidth]{chap03fig/sim_sfh_ablation.pdf}
  \caption[四组对比基线的消融结果]{四组对比基线的消融结果}
  \label{fig:chap03_ablation}
 \end{figure}

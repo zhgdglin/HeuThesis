@@ -55,7 +55,7 @@ import matplotlib.ticker as mticker
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
-FIGDIR = os.path.join(ROOT, "figures")
+FIGDIR = os.path.join(ROOT, "figures", "chap04fig")
 DATADIR = os.path.join(ROOT, "data")
 
 # --------------------------------------------------------------------------
