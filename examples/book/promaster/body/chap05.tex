@@ -269,27 +269,35 @@
 
 \subsection{电源功耗状态观测}
 
-图~\ref{fig:chap05_power_readings} 记录了室内台架条件下电源仪表在待机与信号发射两种典型状态下的单次实测显示。电源输入电压均为 $9.00\,\mathrm{V}$；待机状态读数为 $0.00\,\mathrm{A}$、$0.02\,\mathrm{W}$，验证了低功耗值守设计的基本静态功耗特征；信号发射状态读数为 $0.37\,\mathrm{A}$、$3.37\,\mathrm{W}$，如表~\ref{tab:power_release} 所列。上述读数反映特定工作点下的单次仪表观测，接收解调动态功耗、长期平均功耗及释放机构重复动作可靠性仍需在后续连续测试中通过高精度功率计与多场次记录进一步统计。
+图~\ref{fig:chap05_power_readings} 记录了室内台架条件下电源仪表在待机、信号接收与信号发射三种典型工作状态下的单次实测显示。电源输入电压均为 $9.00\,\mathrm{V}$；待机状态读数为 $0.00\,\mathrm{A}$、$0.02\,\mathrm{W}$，验证了低功耗值守设计的基本静态功耗特征；信号接收状态读数为 $0.10\,\mathrm{A}$、$0.99\,\mathrm{W}$；信号发射状态读数为 $0.37\,\mathrm{A}$、$3.37\,\mathrm{W}$，三组数据汇总如表~\ref{tab:power_release} 所列。上述读数反映特定工作点下的单次仪表观测，连续接收解调动态功耗变化、长期平均功耗及释放机构重复动作可靠性仍需在后续连续测试中通过高精度功率计与多场次记录进一步统计。
 
 \begin{figure}[htbp]
   \centering
-  \begin{minipage}[t]{0.46\linewidth}
+  \begin{minipage}[t]{0.31\linewidth}
     \centering
-    \begin{minipage}[c][6.2cm][c]{\linewidth}
+    \begin{minipage}[c][5.4cm][c]{\linewidth}
       \centering
-      \includegraphics[width=\linewidth,height=6cm,keepaspectratio]{figures/chap05fig/1a71fb6dd843ce8e402e2454a025979e.JPG}
+      \includegraphics[width=\linewidth,height=5.2cm,keepaspectratio]{figures/chap05fig/1a71fb6dd843ce8e402e2454a025979e.JPG}
     \end{minipage}
     \par\smallskip {\wuhao\songti (a) 待机状态}
   \end{minipage}\hfill
-  \begin{minipage}[t]{0.46\linewidth}
+  \begin{minipage}[t]{0.31\linewidth}
     \centering
-    \begin{minipage}[c][6.2cm][c]{\linewidth}
+    \begin{minipage}[c][5.4cm][c]{\linewidth}
       \centering
-      \includegraphics[width=\linewidth,height=6cm,keepaspectratio]{figures/chap05fig/f1525364f0cebdd9d8c50aff05011e2a.JPG}
+      \includegraphics[width=\linewidth,height=5.2cm,keepaspectratio]{figures/chap05fig/power_receive.jpg}
     \end{minipage}
-    \par\smallskip {\wuhao\songti (b) 信号发射状态}
+    \par\smallskip {\wuhao\songti (b) 信号接收状态}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.31\linewidth}
+    \centering
+    \begin{minipage}[c][5.4cm][c]{\linewidth}
+      \centering
+      \includegraphics[width=\linewidth,height=5.2cm,keepaspectratio]{figures/chap05fig/f1525364f0cebdd9d8c50aff05011e2a.JPG}
+    \end{minipage}
+    \par\smallskip {\wuhao\songti (c) 信号发射状态}
   \end{minipage}
-  \caption[待机与发射状态下的电源仪表读数]{待机与发射状态下的电源仪表读数}
+  \caption{不同工作状态下的电源仪表读数}
   \label{fig:chap05_power_readings}
 \end{figure}
 
@@ -302,6 +310,7 @@
     工作状态 & 电压/V & 电流/A & 功率/W & 记录性质 \\
     \midrule[1pt]
     待机 & 9.00 & 0.00 & 0.02 & 单次显示值 \\
+    信号接收 & 9.00 & 0.10 & 0.99 & 单次显示值 \\
     信号发射 & 9.00 & 0.37 & 3.37 & 单次显示值 \\
     \bottomrule[1.5pt]
   \end{tabular}
@@ -309,4 +318,4 @@
 
 \section{本章小结}[Summary]
 
-本章完成了声学释放器软硬件平台架构设计与分项测试验证框架构建。硬件方面明确了水下机 $9$--$13\,\mathrm{kHz}$ 分级接收链路、STM32H750VBT6 主控平台及甲板单元交互布局；软件方面设计了低功耗休眠唤醒与乒乓缓存事件驱动架构，完成了遥控解码与甲板端声线测距解算实现流程的接口定义与参数统一；试验条件方面展示了室内台架、水槽与船边下放布置，测得了待机（$0.02\,\mathrm{W}$）与发射（$3.37\,\mathrm{W}$）状态的单次功耗观测值，并制定了与第 3、4 章仿真基准同口径的通信、测距与处理延时分项验证记录规范，为后续整机水池与海试标定提供了工程支撑。
+本章完成了声学释放器软硬件平台架构设计与分项测试验证框架构建。硬件方面明确了水下机 $9$--$13\,\mathrm{kHz}$ 分级接收链路、STM32H750VBT6 主控平台及甲板单元交互布局；软件方面设计了低功耗休眠唤醒与乒乓缓存事件驱动架构，完成了遥控解码与甲板端声线测距解算实现流程的接口定义与参数统一；试验条件方面展示了室内台架、水槽与船边下放布置，测得了待机（$0.02\,\mathrm{W}$）、信号接收（$0.99\,\mathrm{W}$）与发射（$3.37\,\mathrm{W}$）状态的单次功耗观测值，并制定了与第 3、4 章仿真基准同口径的通信、测距与处理延时分项验证记录规范，为后续整机水池与海试标定提供了工程支撑。

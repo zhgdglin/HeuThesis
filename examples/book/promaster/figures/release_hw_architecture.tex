@@ -14,25 +14,25 @@
 %   5. 两个分组框之间只保留容纳信道标注所需的垂直间距，避免图形中部出现大块空白。
 \tikzset{
   hw grp/.style={draw, dashed, line width=0.5pt, fill=black!2, rounded corners=1pt},
-  hw ttl/.style={font=\small\bfseries},
+  hw ttl/.style={font=\footnotesize\bfseries},
   hw term/.style={draw, rounded corners=2pt, rectangle, minimum width=2.20cm,
-    minimum height=1.90cm, inner sep=2pt, align=center, font=\small,
+    minimum height=1.90cm, inner sep=2pt, align=center, font=\footnotesize,
     line width=0.5pt, fill=black!12},
   hw io/.style={draw, rounded corners=2pt, rectangle, minimum width=2.30cm,
-    minimum height=1.90cm, inner sep=2pt, align=center, font=\small,
+    minimum height=1.90cm, inner sep=2pt, align=center, font=\footnotesize,
     line width=0.5pt, fill=black!5},
   hw mod/.style={draw, rectangle, minimum height=0.85cm, inner sep=2pt,
-    align=center, font=\small, line width=0.5pt, fill=white},
+    align=center, font=\footnotesize, line width=0.5pt, fill=white},
   hw arr/.style={-latex, line width=0.5pt},
   hw sig/.style={-latex, dashed, line width=0.5pt},
-  hw tag/.style={font=\small}
+  hw tag/.style={font=\footnotesize}
 }
 
 % ---------------- 分组框（先画，随后由节点覆盖其填充） ----------------
-\node[hw grp, minimum width=15.30cm, minimum height=3.20cm] at (6.55,6.35) {};
-\node[hw ttl, anchor=south east] at (14.05,7.98) {水面甲板单元};
-\node[hw grp, minimum width=15.30cm, minimum height=3.40cm] at (6.55,0.90) {};
-\node[hw ttl, anchor=south east] at (14.05,2.53) {声学释放器};
+\node[hw grp, minimum width=14.60cm, minimum height=3.20cm] at (6.425,6.35) {};
+\node[hw ttl, anchor=south east] at (13.70,7.98) {水面甲板单元};
+\node[hw grp, minimum width=14.60cm, minimum height=3.40cm] at (6.425,0.90) {};
+\node[hw ttl, anchor=south east] at (13.70,2.53) {声学释放器};
 
 % ---------------- 甲板单元 ----------------
 \node[hw term] (h-tx)  at (0.60,6.35)  {收发合置\\换能器};

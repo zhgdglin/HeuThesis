@@ -27,12 +27,12 @@
   csupervisor={葛威\ 副教授},       %指导老师
   %cassosupervisor{孔乙己\ 副教授},  %副导师，不需要可注释掉
   ccosupervisor={张晓\ 高级工程师}, % 专业学位企业导师/联合导师，不需要可注释掉
-  creviewer={待填写\ 教授},         %论文主审人，硕士学位封面，不需要可注释掉
+  %creviewer={待填写\ 教授},         %论文主审人，硕士学位封面，不需要可注释掉
   % 日期自动使用当前时间，若需指定按如下方式修改：
   %cdate={超新星纪元}, %封面日期，不指定使用当前日期
   csubmitdate={2026年06月}, %提交日期
   coralexdate={2026年06月}, %答辩日期
-  cstudentid={待填写},      %学号
+  cstudentid={S324527148},      %学号
   cstudenttype={工程硕士},  %专业学位类型
   %（同等学力人员）、（工程硕士）、（工商管理硕士）、
   %（高级管理人员工商管理硕士）、（公共管理硕士）、（中职教师）、（高校教师）等
@@ -43,12 +43,12 @@
   %=========
   etitle={Research on SFH-MFSK Underwater Acoustic Communication and Ranging Algorithms}, %论文题目（英文），在需要换行的地方插入\\
   exueke={Professional Degree}, %学科名称（英文）
-  esubject={Underwater Acoustic Engineering}, %专业名称（英文）
-  eaffil={School to Be Filled}, %学院名称（英文）
-  eauthor={To Be Filled},    %作者名称（英文）
-  esupervisor={Professor To Be Filled}, %导师名称（英文）
+  esubject={Electronic Information}, %专业名称（英文）
+  eaffil={College of Underwater Acoustic Engineering}, %学院名称（英文）
+  eauthor={Donglin Zhang},    %作者名称（英文）
+  esupervisor={Professor Wei Ge}, %导师名称（英文）
   %eassosupervisor={Professor KONG Yiji}, %副导师（如果有）
-  ecosupervisor={Senior Engineer To Be Filled}, %企业导师名称（英文）
+  ecosupervisor={Senior Engineer Xiao Zhang}, %企业导师名称（英文）
   % 日期自动生成，若需指定按如下方式修改：
   % edate={December, 2017},
   esubmitdate={June, 2026},  %提交日期（英文）
@@ -67,7 +67,7 @@
 
   在测距算法方面，针对单应答器条件下声速分层弯曲引起的测距偏差与水下端算力受限问题，构建了“水下端轻量同步应答、甲板端声线反演解算”的端侧解耦往返测距架构。算法结合两段式处理延时标定与双参数首达径检测消除强海面反射径的误锁偏差，基于 Snell 定律建立含零梯度极限的常梯度分层声线解析正演模型，采用最大距离缩减准则精简声速剖面，进而利用传播时间关于初始掠射角的单调性通过二分搜索实现本征声线快速反演，并将目标深度不确定度显式引入误差边界评估。基于中国南海北部深海实测温盐深（Conductivity-Temperature-Depth, CTD）剖面数据的仿真表明：将实测剖面精简至 30 层即可把简化距离偏差控制在 0.10 米以内；在 0.1 至 2.0 千米水平距离内，本文方法的全局测距均方根误差由常声速模型的 11.8 米和等效声速修正的 1.56 米降至 0.119 米；在 1 微秒时延容差下仅需 20 次正演迭代，逐层运算量较遍历搜索降低约五个数量级；独立误差归因进一步揭示斜距精度主要由声速剖面海域一致性主导，而水平距离同时对目标深度先验不确定度高度敏感。
 
-  在系统搭建与验证实验方面，完成了由水面甲板单元、水下机、收发合置换能器及机械释放机构组成的声学释放器软硬件平台架构设计，明确了水下机分级增益滤波接收前端与基于 STM32H750VBT6 的核心处理电路，构建了低功耗休眠唤醒、乒乓缓存流水处理及指令校验互锁嵌入式软件流程。依托室内测试台架、水槽收发布置及船边下放现场条件，测得水下机待机功耗约 0.02 瓦、信号发射状态功耗约 3.37 瓦，并建立了与仿真基准同口径的通信、测距与处理延时分项功能验证记录规范，为深水声学释放器的工程化标定与可靠回收奠定了技术基础。
+  在系统搭建与验证实验方面，完成了由水面甲板单元、水下机、收发合置换能器及机械释放机构组成的声学释放器软硬件平台架构设计，明确了水下机分级增益滤波接收前端与基于 STM32H750VBT6 的核心处理电路，构建了低功耗休眠唤醒、乒乓缓存流水处理及指令校验互锁嵌入式软件流程。依托室内测试台架、水槽收发布置及船边下放现场条件，测得水下机待机功耗约 0.02 瓦、信号接收状态功耗约 0.99 瓦、信号发射状态功耗约 3.37 瓦，并建立了与仿真基准同口径的通信、测距与处理延时分项功能验证记录规范，为深水声学释放器的工程化标定与可靠回收奠定了技术基础。
 \end{cabstract}
 
 \begin{eabstract}
@@ -77,5 +77,5 @@
 
   For underwater ranging, a decoupled round-trip architecture is developed in which the underwater unit executes lightweight synchronous response while the deck unit performs ray-tracing inversion. By integrating two-stage processing-delay calibration with dual-parameter first-arrival detection, multipath mislocking caused by strong surface reflections is eliminated. Based on Snell's law, an analytical constant-gradient layered ray forward model including zero-gradient limits is established, and the sound-speed profile is simplified via a distance-minimization criterion. Exploiting the monotonicity of travel time with respect to initial grazing angle, bisection search is applied for fast eigenray inversion, while target-depth uncertainty is explicitly incorporated into error-bound evaluation. Simulations using measured Conductivity-Temperature-Depth (CTD) profiles from the northern South China Sea demonstrate that simplifying the profile to 30 layers keeps the simplification range bias within 0.10 m. Over horizontal ranges from 0.1 to 2.0 km, the global root-mean-square ranging error drops from 11.8 m with the constant-speed model and 1.56 m with effective-speed correction to 0.119 m. Under a 1 microsecond travel-time tolerance, only 20 forward iterations are required, reducing layer-wise operations by about five orders of magnitude compared with exhaustive search. Independent error attribution further reveals that slant-range accuracy is dominated by profile consistency across sea areas, whereas horizontal range is also highly sensitive to target-depth uncertainty.
 
-  For system implementation and verification, a complete hardware-software platform consisting of a deck control unit, an underwater unit, transceivers, and a mechanical release mechanism is designed. The hardware specifies a staged-gain bandpass analog front end and an STM32H750VBT6 core processor, while the embedded firmware implements low-power wake-up, ping-pong buffering, and command-interlock control. Leveraging a laboratory test bench, a water tank setup, and vessel-side deployment arrangements, measured power consumptions are approximately 0.02 W in standby and 3.37 W during transmission, and standardized staged verification templates aligned with the simulation baselines are established, providing a practical foundation for engineering calibration and reliable deep-sea recovery.
+  For system implementation and verification, a complete hardware-software platform consisting of a deck control unit, an underwater unit, transceivers, and a mechanical release mechanism is designed. The hardware specifies a staged-gain bandpass analog front end and an STM32H750VBT6 core processor, while the embedded firmware implements low-power wake-up, ping-pong buffering, and command-interlock control. Leveraging a laboratory test bench, a water tank setup, and vessel-side deployment arrangements, measured power consumptions are approximately 0.02 W in standby, 0.99 W during signal reception, and 3.37 W during transmission, and standardized staged verification templates aligned with the simulation baselines are established, providing a practical foundation for engineering calibration and reliable deep-sea recovery.
 \end{eabstract}
