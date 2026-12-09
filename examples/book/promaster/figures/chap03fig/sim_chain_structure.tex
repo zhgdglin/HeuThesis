@@ -39,7 +39,7 @@
 
 % ---------------- 接收链（下排，自右向左回折） ----------------
 \node[simblk, text width=1.60cm] (r-fe) at (13.55,-1.30) {接收前端};
-\node[simblk, text width=3.60cm] (r-syn) at (10.06,-1.30) {同步（重复 LFM + 图案）};
+\node[simblk, text width=3.60cm] (r-syn) at (10.06,-1.30) {同步（正负扫频双 LFM）};
 \node[simblk, text width=2.10cm] (r-dem) at (6.62,-1.30) {Notch 解调};
 \node[simblk, text width=2.40cm] (r-dec) at (3.63,-1.30) {判决与帧校验};
 \draw[simarr] (c-sum.south) -- (9.40,-0.62) -- (13.55,-0.62) -- (r-fe.north);
@@ -49,7 +49,7 @@
 \draw[simarr] (r-dem.west) -- (r-dec.east);
 
 % 接口量标注：置于相邻两级间隙下方，避免压住节点边框
-\node[simtag, anchor=north] at (12.30,-1.70) {$\hat\tau,\hat k_0$};
+\node[simtag, anchor=north] at (12.30,-1.70) {$\hat\tau,\text{同步标志}$};
 \node[simtag, anchor=north] at (7.97,-1.70) {$\hat m_k$};
 \node[simtag, anchor=north] at (5.20,-1.70) {判决比特};
 

@@ -1,5 +1,5 @@
 % 声学释放器水声通信共用帧结构及接收处理对应关系示意图（由 body/chap02.tex 以 \input 引入，单位 cm）
-% 布局自上而下：通用功能段括注 → 本文六字段帧结构（含保护间隔） → 接收端五步处理顺序。
+% 布局自上而下：通用功能段括注 → 本文六字段帧结构（含保护间隔） → 接收端四步处理顺序。
 \tikzset{
   fs seg/.style={draw, rectangle, line width=0.5pt},
   fs rx/.style={draw, rectangle, rounded corners=2pt, line width=0.5pt, fill=black!3},
@@ -15,79 +15,63 @@
 \draw[fs brk] (0.00,1.25) -- (0.00,1.42) -- (3.80,1.42) -- (3.80,1.25);
 \node[fs top, anchor=south] at (1.90,1.45) {前导段};
 
-\draw[fs brk] (4.30,1.25) -- (4.30,1.42) -- (6.49,1.42) -- (6.49,1.25);
-\node[fs top, anchor=south] at (5.395,1.45) {同步段};
-
-\draw[fs brk] (6.61,1.25) -- (6.61,1.42) -- (11.74,1.42) -- (11.74,1.25);
-\node[fs top, anchor=south] at (9.175,1.45) {数据段（SFH-MFSK）};
+\draw[fs brk] (4.35,1.25) -- (4.35,1.42) -- (11.74,1.42) -- (11.74,1.25);
+\node[fs top, anchor=south] at (8.045,1.45) {数据段（SFH-MFSK）};
 
 \draw[fs brk] (11.86,1.25) -- (11.86,1.42) -- (13.40,1.42) -- (13.40,1.25);
 \node[fs top, anchor=south] at (12.63,1.45) {校验段};
 
 % ---------------- 中层：本文共用帧字段组织 ----------------
-% 1. 重复 LFM 同步头（上层标题 + 下层 R 次重复子格）
+% 1. 正负扫频双 LFM 同步头（上层标题 + 下层上/下扫频两子格）
 \draw[fs seg, fill=black!8] (0.00,0.00) rectangle (3.80,1.10);
 \draw[line width=0.4pt] (0.00,0.46) -- (3.80,0.46);
-\draw[line width=0.4pt] (0.95,0.00) -- (0.95,0.46);
-\draw[line width=0.4pt, dashed] (1.90,0.00) -- (1.90,0.46);
-\draw[line width=0.4pt, dashed] (2.85,0.00) -- (2.85,0.46);
-\node[fs main] at (1.90,0.78) {重复 LFM 同步头（$R$ 次）};
-\node[fs sub] at (0.475,0.23) {LFM 1};
-\node[fs sub] at (1.425,0.23) {LFM 2};
-\node[fs sub] at (2.375,0.23) {$\cdots$};
-\node[fs sub] at (3.325,0.23) {LFM $R$};
+\draw[line width=0.4pt] (1.90,0.00) -- (1.90,0.46);
+\node[fs main] at (1.90,0.78) {正负扫频双 LFM 同步头};
+\node[fs sub] at (0.95,0.23) {上扫频 LFM};
+\node[fs sub] at (2.85,0.23) {下扫频 LFM};
 
 % 2. 保护间隔
 \draw[fs seg, fill=black!16] (3.80,0.00) rectangle (4.30,1.10);
 \node[fs sub] at (4.05,0.55) {保\\[-2pt]护\\[-2pt]间\\[-2pt]隔};
 
-% 3. 跳频同步字段
-\draw[fs seg, fill=black!5] (4.30,0.00) rectangle (6.55,1.10);
-\node[fs main] at (5.425,0.55) {跳频同步字段\\[1pt]{\scriptsize （已知图案）}};
+% 3. 地址字段
+\draw[fs seg, fill=white] (4.30,0.00) rectangle (6.65,1.10);
+\node[fs main] at (5.475,0.55) {地址字段\\[1pt]{\scriptsize （设备识别）}};
 
-% 4. 地址字段
-\draw[fs seg, fill=white] (6.55,0.00) rectangle (8.05,1.10);
-\node[fs main] at (7.30,0.55) {地址字段\\[1pt]{\scriptsize （设备识别）}};
+% 4. 命令/状态字段
+\draw[fs seg, fill=white] (6.65,0.00) rectangle (9.35,1.10);
+\node[fs main] at (8.00,0.55) {命令/状态字段\\[1pt]{\scriptsize （业务控制）}};
 
-% 5. 命令/状态字段
-\draw[fs seg, fill=white] (8.05,0.00) rectangle (10.00,1.10);
-\node[fs main] at (9.025,0.55) {命令/状态字段\\[1pt]{\scriptsize （业务控制）}};
+% 5. 数据字段
+\draw[fs seg, fill=white] (9.35,0.00) rectangle (11.80,1.10);
+\node[fs main] at (10.575,0.55) {数据字段\\[1pt]{\scriptsize （状态/测量）}};
 
-% 6. 数据字段
-\draw[fs seg, fill=white] (10.00,0.00) rectangle (11.80,1.10);
-\node[fs main] at (10.90,0.55) {数据字段\\[1pt]{\scriptsize （状态/测量）}};
-
-% 7. 校验字段
+% 6. 校验字段
 \draw[fs seg, fill=black!5] (11.80,0.00) rectangle (13.40,1.10);
 \node[fs main] at (12.60,0.55) {校验字段\\[1pt]{\scriptsize （CRC 检错）}};
 
 % ---------------- 连接区：字段与接收处理环节的对应 ----------------
-\draw[fs brk] (6.61,-0.12) -- (6.61,-0.26) -- (11.74,-0.26) -- (11.74,-0.12);
-\draw[fs drop] (1.40,0.00) -- (1.40,-1.00);
-\draw[fs drop] (5.00,0.00) -- (5.00,-1.00);
-\draw[fs drop] (9.175,-0.26) -- (9.175,-1.00);
-\draw[fs drop] (12.60,0.00) -- (12.60,-1.00);
+\draw[fs brk] (4.35,-0.12) -- (4.35,-0.26) -- (11.74,-0.26) -- (11.74,-0.12);
+\draw[fs drop] (1.65,0.00) -- (1.65,-1.00);
+\draw[fs drop] (8.85,-0.26) -- (8.85,-1.00);
+\draw[fs drop] (12.15,0.00) -- (12.15,-1.00);
 
-% ---------------- 底层：接收端五步处理顺序 ----------------
-\draw[fs rx] (0.00,-1.85) rectangle (2.80,-1.00);
-\node[fs sub] at (1.40,-1.425) {重复 LFM 检测\\[-1pt]与帧起点定时};
+% ---------------- 底层：接收端四步处理顺序 ----------------
+\draw[fs rx] (0.00,-1.85) rectangle (3.30,-1.00);
+\node[fs sub] at (1.65,-1.425) {正负扫频双 LFM\\[-1pt]联合检测与帧定时};
 
-\draw[fs rx] (3.15,-1.85) rectangle (5.75,-1.00);
-\node[fs sub] at (4.45,-1.425) {跳频同步字段\\[-1pt]确认};
+\draw[fs rx] (3.70,-1.85) rectangle (6.80,-1.00);
+\node[fs sub] at (5.25,-1.425) {固定初态跳频\\[-1pt]序列重构};
 
-\draw[fs rx] (6.10,-1.85) rectangle (8.45,-1.00);
-\node[fs sub] at (7.275,-1.425) {伪随机序列\\[-1pt]重构};
+\draw[fs rx] (7.20,-1.85) rectangle (10.50,-1.00);
+\node[fs sub] at (8.85,-1.425) {MFSK 符号\\[-1pt]非相干解调};
 
-\draw[fs rx] (8.80,-1.85) rectangle (11.20,-1.00);
-\node[fs sub] at (10.00,-1.425) {MFSK 符号\\[-1pt]非相干解调};
+\draw[fs rx] (10.90,-1.85) rectangle (13.40,-1.00);
+\node[fs sub] at (12.15,-1.425) {帧校验\\[-1pt]（CRC）};
 
-\draw[fs rx] (11.55,-1.85) rectangle (13.40,-1.00);
-\node[fs sub] at (12.475,-1.425) {帧校验\\[-1pt]（CRC）};
-
-\draw[fs arr] (2.80,-1.425) -- (3.15,-1.425);
-\draw[fs arr] (5.75,-1.425) -- (6.10,-1.425);
-\draw[fs arr] (8.45,-1.425) -- (8.80,-1.425);
-\draw[fs arr] (11.20,-1.425) -- (11.55,-1.425);
+\draw[fs arr] (3.30,-1.425) -- (3.70,-1.425);
+\draw[fs arr] (6.80,-1.425) -- (7.20,-1.425);
+\draw[fs arr] (10.50,-1.425) -- (10.90,-1.425);
 
 % ---------------- 底部时序方向 ----------------
 \draw[fs arr] (0.00,-2.30) -- (13.40,-2.30);

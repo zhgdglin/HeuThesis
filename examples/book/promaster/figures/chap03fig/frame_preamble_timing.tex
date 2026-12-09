@@ -14,73 +14,71 @@
 }
 
 % ============ 帧段划分 ============
-\draw[seg] (0.60,0) rectangle (2.10,0.75);
-\node[tlab] at (1.35,0.375) {LFM};
-\draw[seg] (2.25,0) rectangle (3.75,0.75);
-\node[tlab] at (3.00,0.375) {LFM};
-\draw[segd] (3.90,0) rectangle (5.40,0.75);
-\node[tlab] at (4.65,0.375) {$\cdots$};
-\draw[seg] (5.40,0) rectangle (5.75,0.75);
-\node[tlabt, align=center] at (5.575,0.375) {$T_g$};
-\draw[seg] (5.75,0) rectangle (9.75,0.75);
-\node[tlab] at (7.75,0.375) {跳频同步字段（$N_s$ 跳已知图案）};
-\draw[seg] (9.75,0) rectangle (12.75,0.75);
-\node[tlab] at (11.25,0.375) {地址 / 命令 / 数据};
+\draw[seg] (0.60,0) rectangle (2.30,0.75);
+\node[tlab] at (1.45,0.375) {上扫频 LFM};
+\draw[seg] (2.30,0) rectangle (2.60,0.75);
+\node[tlabt, align=center] at (2.45,0.375) {$T_{gp}$};
+\draw[seg] (2.60,0) rectangle (4.30,0.75);
+\node[tlab] at (3.45,0.375) {下扫频 LFM};
+\draw[seg] (4.30,0) rectangle (4.60,0.75);
+\node[tlabt, align=center] at (4.45,0.375) {$T_{gp}$};
+\draw[seg] (4.60,0) rectangle (12.75,0.75);
+\node[tlab] at (8.675,0.375) {数据段：地址 / 命令 / 数据（SFH-MFSK，$N_d=40$ 符号）};
 \draw[seg] (12.75,0) rectangle (13.95,0.75);
 \node[tlab] at (13.35,0.375) {校验};
 
-% 前导重复次数括注
-\draw[line width=0.4pt] (0.60,0.90) -- (0.60,1.05) -- (5.40,1.05) -- (5.40,0.90);
-\node[tlab, anchor=south] at (3.00,1.06)
-  {重复 LFM，共 $R$ 次（式~\eqref{eq:chap03_repeat_count}）};
+% 前导括注
+\draw[line width=0.4pt] (0.60,0.90) -- (0.60,1.05) -- (4.60,1.05) -- (4.60,0.90);
+\node[tlab, anchor=south] at (2.60,1.06)
+  {正负扫频双 LFM 前导（总长 $2(T_p+T_{gp})=264\,\mathrm{ms}$）};
 
-% ============ 唤醒不确定区间：宽度恰为前导跨距 ============
-\draw[line width=0.4pt, dashed] (0.60,-0.35) -- (5.40,-0.35);
-\draw[line width=0.4pt, dashed] (0.60,-1.15) -- (5.40,-1.15);
+% ============ 双扫频定时说明 ============
+\draw[line width=0.4pt, dashed] (0.60,-0.35) -- (4.60,-0.35);
+\draw[line width=0.4pt, dashed] (0.60,-1.15) -- (4.60,-1.15);
 \draw[line width=0.4pt, dashed] (0.60,-0.35) -- (0.60,-1.15);
-\draw[line width=0.4pt, dashed] (5.40,-0.35) -- (5.40,-1.15);
-\draw[diml] (0.60,-0.75) -- (5.40,-0.75);
-\node[tlab, fill=white, inner sep=2pt, anchor=center] at (3.10,-0.75)
-  {$T_{\mathrm{wake}}+T_{\mathrm{det}}\le R\,(T_p+T_{gp})$};
-\node[tlabt, anchor=west, align=left] at (5.58,-0.75)
-  {硬件休眠检测触发唤醒并建立连续采样窗口；\\捕获任一重复 LFM 峰即可由剩余重复数反推帧起点};
+\draw[line width=0.4pt, dashed] (4.60,-0.35) -- (4.60,-1.15);
+\draw[diml] (1.45,-0.75) -- (3.45,-0.75);
+\node[tlab, fill=white, inner sep=2pt, anchor=center] at (2.45,-0.75)
+  {$D_{\mathrm{pre}}=T_p+T_{gp}$};
+\node[tlabt, anchor=west, align=left] at (4.85,-0.75)
+  {硬件唤醒并采样就绪后接收双扫频前导；\\正负斜率唯一区分前后段，周期累加锁定帧起点 $\hat\tau$};
 
-% ============ 跳频图案与 MFSK 偏移 ============
-% 八跳（同步字段四跳 + 数据段四跳），每跳一段水平线，跳边界虚线落到时间轴
-% 慢跳频下一跳两符号，每条水平线内画两个符号段以体现跳-符号嵌套
+% ============ 跳频图案与 MFSK 偏移（数据段第 l=0..8 跳示意） ============
+% 慢跳频下一跳两符号，每条水平线内体现跳频基准与跳边界对齐
 \foreach \xa/\xb/\lv in {%
-  5.75/6.75/-2.30, 6.75/7.75/-2.95, 7.75/8.75/-2.45, 8.75/9.75/-2.80,
-  9.75/10.75/-2.35, 10.75/11.75/-3.00, 11.75/12.75/-2.50, 12.75/13.75/-2.90}{%
+  4.60/5.60/-2.30, 5.60/6.60/-2.95, 6.60/7.60/-2.45, 7.60/8.60/-2.80,
+  8.60/9.60/-2.35, 9.60/10.60/-3.00, 10.60/11.60/-2.50, 11.60/12.60/-2.90, 12.60/13.60/-2.40}{%
   \draw[sstep] (\xa,\lv) -- (\xb,\lv);
 }
-\foreach \xa/\lv in {5.75/-2.30,6.75/-2.95,7.75/-2.45,8.75/-2.80,9.75/-2.35,
-  10.75/-3.00,11.75/-2.50,12.75/-2.90,13.75/-2.90}{%
+\foreach \xa/\lv in {4.60/-2.30,5.60/-2.95,6.60/-2.45,7.60/-2.80,8.60/-2.35,
+  9.60/-3.00,10.60/-2.50,11.60/-2.90,12.60/-2.40,13.60/-2.40}{%
   \draw[sdrop] (\xa,\lv) -- (\xa,-3.45);
 }
-\node[tlab, anchor=north east] at (5.70,-2.38) {$f_h(k)$};
+\node[tlab, anchor=north east] at (4.55,-2.38) {$f_h(l)$};
 
-% 第一跳内的 MFSK 偏移示意：偏移条画在跳-1 上方，尺寸标注放在其右侧
-\draw[sdrop] (6.25,-2.30) -- (6.25,-1.70);
-\draw[sstep, draw=black!45] (5.95,-1.70) -- (6.60,-1.70);
-\foreach \xv in {6.05,6.25,6.45}{%
+% 第一跳内的 MFSK 偏移示意
+\draw[sdrop] (5.10,-2.30) -- (5.10,-1.70);
+\draw[sstep, draw=black!45] (4.80,-1.70) -- (5.45,-1.70);
+\foreach \xv in {4.90,5.10,5.30}{%
   \draw[sdrop] (\xv,-1.70) -- (\xv,-2.15);
 }
-\draw[diml] (6.70,-2.30) -- (6.70,-1.70);
-\node[tlab, anchor=west] at (6.78,-2.00) {$m_k\Delta f$};\node[tlab, anchor=west] at (8.30,-1.70)
-  {同一跳内信号位于 $f_h(k)+m_k\Delta f$，支路参考频率须逐跳重配};
+\draw[diml] (5.55,-2.30) -- (5.55,-1.70);
+\node[tlab, anchor=west] at (5.63,-2.00) {$m_k\Delta f$};
+\node[tlab, anchor=west] at (7.30,-1.70)
+  {同一跳内信号位于 $f_h(l)+m_k\Delta f$，支路参考频率须逐跳重配};
 
 % ============ 时间标注 ============
-\draw[diml] (0.60,-3.95) -- (2.10,-3.95);
-\node[tlab, anchor=north] at (1.35,-3.98) {$T_p$};
-\draw[diml] (2.10,-3.95) -- (2.25,-3.95);
-\node[tlab, anchor=north] at (2.175,-3.98) {$T_{gp}$};
-\draw[diml] (5.75,-3.95) -- (6.75,-3.95);
-\node[tlab, anchor=north] at (6.25,-3.98) {$T_h=2T_s$};
-\draw[diml] (6.90,-3.95) -- (7.60,-3.95);
-\node[tlab, anchor=north] at (7.25,-3.98) {$T_s\le T_h$};
+\draw[diml] (0.60,-3.95) -- (2.30,-3.95);
+\node[tlab, anchor=north] at (1.45,-3.98) {$T_p$};
+\draw[diml] (2.30,-3.95) -- (2.60,-3.95);
+\node[tlab, anchor=north] at (2.45,-3.98) {$T_{gp}$};
+\draw[diml] (4.60,-3.95) -- (5.60,-3.95);
+\node[tlab, anchor=north] at (5.10,-3.98) {$T_h=2T_s$};
+\draw[diml] (5.75,-3.95) -- (6.45,-3.95);
+\node[tlab, anchor=north] at (6.10,-3.98) {$T_s\le T_h$};
 \draw[diml] (0.60,-4.65) -- (13.95,-4.65);
 \node[tlab, anchor=north] at (7.275,-4.68) {$T_{\mathrm{frame}}$};
 
 \node[tlab, anchor=north west, align=left] at (0.60,-5.30)
-  {慢跳频下跳边界与符号边界对齐：帧起点一经确定，其余边界由
-   $t_k=\hat\tau+(k-\hat k_0)T_h$ 推出，帧内不必逐跳重捕};
+  {慢跳频下跳边界与符号边界对齐：帧起点 $\hat\tau$ 一经确定，数据段各跳由
+   $t_l=\hat\tau+2(T_p+T_{gp})+l T_h$ 推出，帧内无需逐跳重捕};

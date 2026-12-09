@@ -15,39 +15,36 @@
   sync tag/.style={font=\small}
 }
 
-% 主链节点：八级，纵向间距 1.30cm
-\node[sync term] (s-listen) at (0,0)     {休眠 / 低占空比监听};
-\node[sync dec]  (s-energy) at (0,-1.30) {滑动能量超过门限 $\gamma_E\sigma_n^2$？};
-\node[sync flow] (s-lfm)    at (0,-2.60) {重复 LFM 匹配滤波，$\rho(\tau)$ 过门限且判为首达径？};
-\node[sync flow] (s-time)   at (0,-3.90) {输出帧起点 $\hat\tau$ 与首达径时间戳 $t_2$};
-\node[sync flow] (s-pat)    at (0,-5.20) {RTC 预置 $\mathcal{K}=\{k_{\mathrm{rtc}}\pm1\}$，由 $N_s$ 跳同步字段得 $\hat k_0$};
-\node[sync flow] (s-grid)   at (0,-6.50) {生成时隙网格 $t_k$，按 $f_h(k)+m\Delta f$ 重配支路};
-\node[sync flow] (s-demod)  at (0,-7.80) {MFSK 能量判决 $\rightarrow$ 帧校验};
-\node[sync dec]  (s-out)    at (0,-9.10) {输出 $(\hat\tau,\hat k_0,\hat v,\text{标志位})$};
+% 主链节点：七级，纵向间距 1.30cm
+\node[sync term] (s-listen) at (0,0)     {低功耗休眠待机};
+\node[sync dec]  (s-wake)   at (0,-1.30) {硬件休眠唤醒电路检测到 $1\,\mathrm{s}$、$13\,\mathrm{kHz}$ 唤醒信号？};
+\node[sync flow] (s-lfm)    at (0,-2.60) {正负扫频双 LFM 联合匹配，过门限且判为首达径？};
+\node[sync flow] (s-time)   at (0,-3.90) {正负峰位中点定标帧起点 $\hat\tau$ 与首达径时间戳 $t_2$};
+\node[sync flow] (s-grid)   at (0,-5.20) {生成时隙网格 $t_l$，按固定初态序列重配 Notch 支路};
+\node[sync flow] (s-demod)  at (0,-6.50) {MFSK 能量判决 $\rightarrow$ 地址核对与 CRC 帧校验};
+\node[sync dec]  (s-out)    at (0,-7.80) {输出 $(\hat\tau,\text{标志位})$};
 
 % 主链连线
-\foreach \a/\b in {s-listen/s-energy,s-energy/s-lfm,s-lfm/s-time,
-  s-time/s-pat,s-pat/s-grid,s-grid/s-demod,s-demod/s-out}{
+\foreach \a/\b in {s-listen/s-wake,s-wake/s-lfm,s-lfm/s-time,
+  s-time/s-grid,s-grid/s-demod,s-demod/s-out}{
   \draw[sync arr] (\a) -- (\b);
 }
 
 % 失败分支：先汇入左侧竖直总线，再统一返回监听节点
-\draw[sync fail] (s-energy.west) -- (-6.30,-1.30);
+\draw[sync fail] (s-wake.west)   -- (-6.30,-1.30);
 \draw[sync fail] (s-lfm.west)    -- (-6.30,-2.60);
-\draw[sync fail] (s-out.west)    -- (-6.30,-9.10);
-\draw[sync fail] (-6.30,-9.10) -- (-6.30,-0.36);
+\draw[sync fail] (s-out.west)    -- (-6.30,-7.80);
+\draw[sync fail] (-6.30,-7.80) -- (-6.30,-0.36);
 \draw[sync fail] (-6.30,-0.36) -- (s-listen.west);
-\foreach \y in {-1.30,-2.60,-9.10}{%
+\foreach \y in {-1.30,-2.60,-7.80}{%
   \fill (-6.30,\y) circle (0.9pt);
 }
 \node[sync tag, anchor=north] at (-5.50,-1.36) {否};
 \node[sync tag, anchor=north] at (-5.50,-2.66) {否};
-\node[sync tag, anchor=north] at (-5.50,-9.16) {校验失败};
+\node[sync tag, anchor=north] at (-5.50,-7.86) {校验失败};
 
-% 环节括注：与正文三个环节对应，标签水平置于括号右侧以免与括号交叠
+% 环节括注：与正文两段同步流程对应
 \draw[line width=0.4pt] (5.00,-2.20) -- (5.20,-2.20) -- (5.20,-4.30) -- (5.00,-4.30);
-\node[sync tag, anchor=west] at (5.28,-3.25) {前导定时};
-\draw[line width=0.4pt] (5.00,-4.45) -- (5.20,-4.45) -- (5.20,-5.95) -- (5.00,-5.95);
-\node[sync tag, anchor=west] at (5.28,-5.20) {图案确认};
-\draw[line width=0.4pt] (5.00,-6.10) -- (5.20,-6.10) -- (5.20,-8.20) -- (5.00,-8.20);
-\node[sync tag, anchor=west] at (5.28,-7.15) {帧内保持};
+\node[sync tag, anchor=west] at (5.28,-3.25) {双 LFM 联合定时};
+\draw[line width=0.4pt] (5.00,-4.80) -- (5.20,-4.80) -- (5.20,-6.90) -- (5.00,-6.90);
+\node[sync tag, anchor=west] at (5.28,-5.85) {帧内网格保持};

@@ -35,7 +35,7 @@
 % ---------------- 主链 ----------------
 \node[sw term] (w-boot) at (0,0)     {系统启动};
 \node[sw blk]  (w-init) at (0,-1.00) {驱动程序配置、初始化};
-\node[sw dec]  (w-wake) at (0,-2.00) {休眠检测电路检测到唤醒信号？};
+\node[sw dec]  (w-wake) at (0,-2.00) {休眠唤醒电路检测到 $1\,\mathrm{s}$、$13\,\mathrm{kHz}$ 唤醒信号？};
 \node[sw blk]  (w-samp) at (0,-3.10) {采样};
 \node[sw ddec] (w-buf1) at (-2.40,-4.35) {数据缓冲区 1\\已存满？};
 \node[sw ddec] (w-buf2) at (2.40,-4.35)  {数据缓冲区 2\\已存满？};

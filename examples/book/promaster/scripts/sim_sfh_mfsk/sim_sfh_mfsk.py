@@ -1,13 +1,13 @@
 # -*- coding: utf-8 -*-
 """第 3 章 SFH-MFSK 通信仿真脚本。
 
-按 body/chap03.tex 中的式 (2-9)、(3-10)、(3-13)、(3-19)、(3-22)--(3-26) 实现
-链路、同步与并行自适应 Notch 解调，生成第 3.5 节所需的五幅曲线。
+按正负扫频双 LFM 前导（无跳频同步字段）与并行自适应 Notch 解调实现
+链路、同步与误码统计，生成第 3.4 节所需的五幅仿真图。
 
 用法：
     python scripts/sim_sfh_mfsk/sim_sfh_mfsk.py
 
-输出 figures/sim_sfh_*.pdf。脚本中的全部数值均为模型参数（典型取值），
+输出 figures/chap03fig/sim_sfh_*.pdf。脚本中的全部数值均为模型参数（典型取值），
 不是实测值；替换实测参数时只需改 CONFIG、SCENARIOS 与 band_response()。
 """
 
@@ -18,8 +18,15 @@ import multiprocessing as mp
 import os
 import time
 
+for _env in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "NUMEXPR_NUM_THREADS"):
+    os.environ.setdefault(_env, "1")
+
 import matplotlib
 import numpy as np
+try:
+    from scipy import fft as _fft_mod
+except Exception:
+    _fft_mod = np.fft
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
@@ -61,25 +68,20 @@ CONFIG = {
     "t_on": 20e-3,      # 单个 MFSK 单音的发声时长 s，余下 10 ms 为该符号的保护间隔
     "tp": 128e-3,       # 单个 LFM 时宽 s，处理增益 10lg(Bp*Tp) = 27.1 dB
     "bp": 4000.0,       # LFM 带宽 Hz
-    "r_repeat": 2,      # 前导重复次数 R
+    "r_repeat": 2,      # 前导脉冲数：2（先上扫频 LFM 后下扫频 LFM）
     "tgp": 4e-3,        # LFM 间保护间隔 s
-    "ns": 2,            # 同步字段跳数（每跳 2 个符号，共 4 个符号）
+    "ns": 0,            # 去除跳频同步字段，前导后直接进入数据段
     "nd": 40,           # 数据段符号数（每 2 个符号共用一跳，共 20 跳）
-    "mu": 1.0 / 128.0,  # 归一化步长；式 (3-28) 要求 1/(2mu) << 20 ms 的 1250 点
+    "mu": 1.0 / 128.0,  # 归一化步长；要求 1/(2mu) << 20 ms 的 1250 点
                         # 发声段，取 mu=1/128 使收敛时间常数约 128 点，
                         # 仅占发声段的 1/10
     "lam": 0.995,       # 功率遗忘因子 lambda
     "eps_p": 1e-6,      # 功率递推防零除
     "gamma_h": 0.05,    # 包络判决门限 gamma_H
-    "gamma_lam": 150.0,  # 归一化相关门限 gamma_Lambda。峰位在约 1e5 个滞后上
-                         # 逐点比较，纯噪声极大值随比较点数增加而升高，故门限
-                         # 须按观测长度整定：噪声极大值实测均值约 78、最大约
-                         # 104（60 次纯噪声试验），取 150 时单次虚警率为 0，
-                         # 而 SNR=20 dB 的真峰约 5000，仍有约 15 dB 余量。
-                         # 原 32 kHz/16 ms 配置下滞后数减半，门限 40 即可，
-                         # 本配置沿用 40 会得到接近 100% 的虚警率。
+    "gamma_lam": 150.0,       # 单段 LFM（B2）归一化相关门限 gamma_{Lambda,1}
+    "gamma_lam_dual": 180.0,  # 正负扫频双 LFM 联合累加门限 gamma_{Lambda,2}（40次纯噪声最大 130.7，P_fa=0）
     "tg": 1e-3,         # 保护间隔 T_g
-    "t_wake": 64e-3,    # 唤醒不确定窗口 T_wake
+    "t_wake": 0.0,      # 硬件休眠唤醒电路（1 s/13 kHz）先触发采样就绪再发通信帧，无帧首截断
     "warm_frac": 0.5,   # 包络平均跳过的收敛暂态比例，见式 (3-29)
     "t_idle": 128e-3,   # 帧前的空闲监听段，用于估计噪声底 sigma_n^2
     "n_frames": 100,    # 每个蒙特卡洛点的帧数 N_fr，见正文表 3-4
@@ -99,9 +101,8 @@ CONFIG["nd_hop"] = int(math.ceil(CONFIG["nd"] / CONFIG["n_sym_hop"]))
 CONFIG["n_f"] = int(min(CONFIG["n_f"],
                         (CONFIG["f_hi"] - CONFIG["f_hop0"] - (CONFIG["M"] - 1) * CONFIG["df"])
                         / CONFIG["f_hop_step"] + 1))
-# 式 (3-8)：前导重复次数由唤醒时延、检测长度与保护间隔反推
-CONFIG["r_repeat"] = int(math.ceil(
-    (CONFIG["t_wake"] + CONFIG["tp"] + CONFIG["tg"]) / (CONFIG["tp"] + CONFIG["tgp"])))
+# 双扫频前导默认取 r_repeat = 2（上扫频 + 下扫频），不再依赖唤醒窗口截断反推
+CONFIG["r_repeat"] = 2
 
 SOUND_SPEED = 1500.0   # m/s
 F_CARRIER = 11000.0    # 频偏折算的参考载频 Hz
@@ -163,11 +164,15 @@ def hop_frequencies(cfg, n_f=None):
 # --------------------------------------------------------------------------
 # 波形
 # --------------------------------------------------------------------------
-def lfm_waveform(cfg):
+def lfm_waveform(cfg, direction="up"):
     n = int(round(cfg["tp"] * cfg["fs"]))
     t = np.arange(n) / cfg["fs"]
-    mu = cfg["bp"] / cfg["tp"]
-    return np.exp(1j * 2 * np.pi * (cfg["f_lo"] * t + 0.5 * mu * t * t))
+    kp = cfg["bp"] / cfg["tp"]
+    if direction == "up":
+        return np.exp(1j * 2 * np.pi * (cfg["f_lo"] * t + 0.5 * kp * t * t))
+    if direction == "down":
+        return np.exp(1j * 2 * np.pi * (cfg["f_hi"] * t - 0.5 * kp * t * t))
+    raise ValueError(f"Unknown LFM direction: {direction}")
 
 
 def tone(cfg, freq, n_samp):
@@ -221,18 +226,19 @@ def hop_on_seg(rx, s0, cfg):
 
 
 def build_frame(bits, pattern, k0, cfg, freqs, r_repeat=None):
-    """组帧：R 次重复 LFM 前导 + 同步字段 + 数据段（每跳 n_sym_hop 个符号）。
+    """组帧：正负扫频双 LFM 前导（或 B2 单段上扫频）+ 数据段（无跳频同步字段）。
 
-    第 k 跳的基准频率由图案给出，即 freqs[pattern[k]]（式 (3-17)(3-18)）；
-    同一跳内各符号按 Gray 映射取 MFSK 索引 m，发送频率为 base + m·df
-    （式 (3-32)）。同步字段发送 m=0，即各跳只发基准频点本身。
+    第 l 跳的基准频率由固定初态图案给出，即 freqs[pattern[l]]；
+    同一跳内各符号按 Gray 映射取 MFSK 索引 m，发送频率为 base + m·df。
     """
-    p = lfm_waveform(cfg)
+    r = cfg["r_repeat"] if r_repeat is None else r_repeat
+    p_up = lfm_waveform(cfg, "up")
+    p_dn = lfm_waveform(cfg, "down")
     gap = np.zeros(int(round(cfg["tgp"] * cfg["fs"])), complex)
     n_sym = cfg["n_sym_hop"]
-    parts = []
-    for _ in range(cfg["r_repeat"] if r_repeat is None else r_repeat):
-        parts += [p, gap]
+    parts = [p_up, gap]
+    if r >= 2:
+        parts += [p_dn, gap]
     for j in range(cfg["ns"]):
         base = freqs[pattern[(k0 + j) % len(pattern)]]
         parts.append(hop_tone(cfg, base, [0] * n_sym))
@@ -286,20 +292,18 @@ def _time_scale(wave, eta, out_len=None):
     return out / np.maximum(wsum, 1e-6)
 
 
-def apply_channel(wave, cfg, scenario, pattern, k0, freqs):
+def apply_channel(wave, cfg, scenario, pattern, k0, freqs, r_repeat=None):
     """按“多径—多普勒时缩—噪声与干扰”的顺序作用（与 3.4 节的场景定义一致）。"""
     sym = SCENARIOS[scenario]
     out = wave
     if "v" in sym:
-        # 式 (3-21)：时缩因子作用于时间轴，等效地抬高所有频率。
+        # 时缩因子作用于时间轴，等效地抬高所有频率。
         # 时缩会把波形整体压缩，故先按 1/eta 补长再重采样，保持帧长不变，
         # 这样切段位置仍按标称时隙网格给出。
         eta = 1.0 + sym["v"] / SOUND_SPEED
         out = _time_scale(out, eta, out_len=int(round(len(wave) * eta)))
     # 多径：各路径独立时延与幅度（含负号表示相位反转）。
-    # 幅度按路径功率和归一，使 Es/N0 的口径在 S1--S4 之间可比；否则
-    # sum(a^2)=1.35 会凭空给出 +1.3 dB 增益，让 S2/S3 在低信噪比段
-    # 反而优于纯噪声的 S1。
+    # 幅度按路径功率和归一，使 Es/N0 的指标在 S1--S4 之间可比。
     alpha = np.asarray(sym["alpha"], float)
     alpha = alpha / math.sqrt(float(np.sum(alpha ** 2)))
     out = sum(a * _delay(out, td * cfg["fs"])
@@ -308,7 +312,7 @@ def apply_channel(wave, cfg, scenario, pattern, k0, freqs):
         # 每个驻留区间只有一个单音，带内起伏等效为逐跳复增益；
         # 前导长度之后的段才属于跳频驻留区间。
         n_hop = cfg["nsamp_hop"]
-        n_pre = preamble_length(cfg)
+        n_pre = preamble_length(cfg, r_repeat)
         n_seg = len(out) - n_pre
         for k in range(n_seg // n_hop):
             idx = pattern[(k0 + k) % len(pattern)]
@@ -328,10 +332,10 @@ def _band_limit(noise, cfg):
     n = len(noise)
     pad = np.zeros(2 * n, complex)
     pad[n // 2:n // 2 + n] = noise
-    spec = np.fft.fft(pad)
+    spec = _fft_mod.fft(pad)
     fr = np.fft.fftfreq(2 * n, 1.0 / cfg["fs"])
     mask = (np.abs(fr) >= cfg["f_lo"]) & (np.abs(fr) <= cfg["f_hi"])
-    out = np.fft.ifft(spec * mask)
+    out = _fft_mod.ifft(spec * mask)
     return out[n // 2:n // 2 + n]
 
 
@@ -383,43 +387,84 @@ def add_jammer(wave, cfg, jsr_db, pattern, k0, freqs, rng, jam_f=None, jam_bw=No
 # --------------------------------------------------------------------------
 # 同步：匹配滤波 + 首达径判据（式 (3-10)(3-13)）
 # --------------------------------------------------------------------------
-def sync_detect(wave, cfg, sigma2=None, r_repeat=None):
-    """归一化相关与首达径判据，式 (3-9)(3-10)(3-13)。
-
-    rho(tau) = |Lambda(tau)|^2 / (sigma_n^2 * sum|p|^2)，sigma_n^2 由唤醒后的
-    空闲监听段估计，故门限 gamma_Lambda 只由虚警概率决定，不随信号强度漂移。
-
-    重复前导按“捕获其中任意一个峰”处理：唤醒时刻会切掉前面的重复，因此
-    只用捕获点之后仍在帧内的重复做非相干累加（式 (3-8) 的结构），这既符合
-    低占空比监听的实际可观测范围，也把重复发送折算成了检测增益。
-    """
-    p = lfm_waveform(cfg)
-    corr = np.correlate(wave, p, mode="valid")
-    e_p = float(np.sum(np.abs(p) ** 2))
-    if sigma2 is None:
-        sigma2 = float(np.mean(np.abs(wave) ** 2))
-    rho = np.abs(corr) ** 2 / (max(sigma2, 1e-12) * e_p)
-    period = int(round(cfg["tp"] * cfg["fs"])) + int(round(cfg["tgp"] * cfg["fs"]))
-    # 重复前导做非相干累加：把 R 次重复折算成检测增益（式 (3-8)），
-    # 累加后仍保留首达径的相对先后；取平均使门限与 R 无关。
-    r = max(int(cfg["r_repeat"] if r_repeat is None else r_repeat), 1)
-    acc = rho.copy()
-    for k in range(1, r):
-        d = k * period
-        if d < len(rho):
-            # acc[i] = rho[i] + rho[i+d] + ...：峰值落在帧内第一个前导上，
-            # 直接给出帧起点，便于按前导周期反推。
-            acc[:len(rho) - d] += rho[d:]
-    acc /= r
-    guard = int(round(cfg["tg"] * cfg["fs"]))
-    cand = [i for i in range(0, len(acc) - 1)
-            if acc[i] > cfg["gamma_lam"]
-            and (i == 0 or acc[i] >= acc[i - 1]) and acc[i] >= acc[i + 1]]
-    for i in cand:                      # 首达径：前方 T_g 内没有更强的峰
+def _first_arrival_peak(rho, gamma, guard):
+    """在归一化相关序列上按首达径判据寻找最早的过门限主峰下标。"""
+    cand = [i for i in range(0, len(rho) - 1)
+            if rho[i] > gamma
+            and (i == 0 or rho[i] >= rho[i - 1]) and rho[i] >= rho[i + 1]]
+    for i in cand:
         lo = max(0, i - guard)
-        if i == lo or acc[i] >= float(np.max(acc[lo:i])):
+        if i == lo or rho[i] >= float(np.max(rho[lo:i])):
             return i
     return None
+
+
+_LFM_FFT_CACHE = {}
+
+
+def _lfm_fft_conj(cfg, direction, nfft):
+    key = (direction, nfft, cfg["tp"], cfg["bp"], cfg["fs"], cfg["f_lo"], cfg["f_hi"])
+    got = _LFM_FFT_CACHE.get(key)
+    if got is None:
+        p = lfm_waveform(cfg, direction)
+        got = (float(np.sum(np.abs(p) ** 2)), np.conj(_fft_mod.fft(p, nfft)))
+        _LFM_FFT_CACHE[key] = got
+    return got
+
+
+def sync_detect(wave, cfg, sigma2=None, r_repeat=None):
+    """正负扫频双 LFM 联合归一化相关与首达径定时（或 B2 单段上扫频）。
+
+    r_repeat >= 2 时并行与上、下扫频参考模板作匹配相关（FFT 等价实现，
+    相对误差 < 1e-14），周期对齐构造联合统计量
+    rho_joint(tau) = rho_up(tau) + rho_dn(tau + D_pre)；
+    锁定粗峰后在 +-T_g 局部窗内分别提取上/下扫频首达峰并取中点，以
+    抵消一阶多普勒斜率耦合偏移。
+    """
+    r = max(int(cfg["r_repeat"] if r_repeat is None else r_repeat), 1)
+    if sigma2 is None:
+        sigma2 = float(np.mean(np.abs(wave) ** 2))
+    denom_base = max(sigma2, 1e-12)
+    guard = int(round(cfg["tg"] * cfg["fs"]))
+
+    n_p = int(round(cfg["tp"] * cfg["fs"]))
+    n_valid = len(wave) - n_p + 1
+    nfft = 1 << (len(wave) + n_p - 2).bit_length()
+    spec_w = _fft_mod.fft(wave, nfft)
+    e_p, conj_up = _lfm_fft_conj(cfg, "up", nfft)
+    corr_up = _fft_mod.ifft(spec_w * conj_up)[:n_valid]
+    rho_up = np.abs(corr_up) ** 2 / (denom_base * e_p)
+    if r == 1:
+        return _first_arrival_peak(rho_up, cfg["gamma_lam"], guard)
+
+    _, conj_dn = _lfm_fft_conj(cfg, "down", nfft)
+    corr_dn = _fft_mod.ifft(spec_w * conj_dn)[:n_valid]
+    rho_dn = np.abs(corr_dn) ** 2 / (denom_base * e_p)
+    period = int(round(cfg["tp"] * cfg["fs"])) + int(round(cfg["tgp"] * cfg["fs"]))
+    if period >= len(rho_dn):
+        return _first_arrival_peak(rho_up, cfg["gamma_lam"], guard)
+
+    acc = rho_up[:len(rho_up) - period] + rho_dn[period:]
+    i_coarse = _first_arrival_peak(acc, cfg["gamma_lam_dual"], guard)
+    if i_coarse is None:
+        return None
+
+    # 局部 +-T_g 窗内分别精提取上/下扫频首达峰并取中点，抵消一阶多普勒耦合偏置
+    lo_u, hi_u = max(0, i_coarse - guard), min(len(rho_up), i_coarse + guard + 1)
+    lo_d, hi_d = max(0, i_coarse + period - guard), min(len(rho_dn), i_coarse + period + guard + 1)
+    win_u = rho_up[lo_u:hi_u]
+    win_d = rho_dn[lo_d:hi_d]
+    pk_u = _first_arrival_peak(win_u, 0.35 * float(np.max(win_u)), guard) if len(win_u) > 2 else None
+    pk_d = _first_arrival_peak(win_d, 0.35 * float(np.max(win_d)), guard) if len(win_d) > 2 else None
+    if pk_u is not None and pk_d is not None:
+        tau_u = lo_u + pk_u
+        tau_d = (lo_d + pk_d) - period
+        return int(round(0.5 * (tau_u + tau_d)))
+    if pk_u is not None:
+        return lo_u + pk_u
+    if pk_d is not None:
+        return (lo_d + pk_d) - period
+    return i_coarse
 
 
 # --------------------------------------------------------------------------
@@ -532,33 +577,31 @@ def run_frame(esn0_db, scenario, opts, rng, r_repeat=None, n_f=None, hop0=None):
     base = cfg["f_hop0"] if hop0 is None else hop0
     freqs = (base + np.arange(cfg["n_f"] if n_f is None else n_f) * cfg["f_hop_step"])
     pattern = hopping_sequence(cfg["ns"] + cfg["nd_hop"] + 8, len(freqs), seed=cfg["seed"])
-    k0 = 2 if len(pattern) >= cfg["ns"] + cfg["nd_hop"] + 3 else 0
+    k0 = 0
 
     n_bits = cfg["nd"] * cfg["nbits_hop"]
     tx_bits = rng.integers(0, 2, n_bits)
     tx = build_frame(tx_bits, pattern, k0, cfg, freqs, r_repeat)
-    rx = apply_channel(tx, cfg, scenario, pattern, k0, freqs)
+    rx = apply_channel(tx, cfg, scenario, pattern, k0, freqs, r_repeat=r_repeat)
     if scenario == "S4":
         rx = add_jammer(rx, cfg, opts.get("jsr_db", 0.0), pattern, k0, freqs, rng,
                         jam_f=JAM_F, jam_bw=JAM_BW)
-    # 帧前加一段空闲监听：接收机用它估计噪声底 sigma_n^2（式 (3-11)）
+    # 帧前加一段空闲监听：接收机用它估计噪声底 sigma_n^2
     n_idle = int(round(cfg["t_idle"] * cfg["fs"]))
     rx = np.concatenate([np.zeros(n_idle, complex), rx])
     rx = add_awgn(rx, cfg, esn0_db, rng)
 
-    # 低占空比监听：唤醒前样点不可用，唤醒时刻在窗口内均匀分布
+    # 硬件休眠唤醒电路在采样就绪前完成触发，帧内默认无截断；保留可选不确定度接口
     t_wake = 0.0 if opts.get("no_wake_uncertainty") else cfg["t_wake"]
     iw = int(round(rng.uniform(0.0, t_wake) * cfg["fs"])) if t_wake > 0 else 0
     n_p = preamble_length(cfg, r_repeat)
-    # 唤醒时刻晚于“最后一个前导的起点”时，帧内已无完整 LFM 可捕获
     n_tp = int(round(cfg["tp"] * cfg["fs"]))
     if iw > n_idle + n_p - n_tp:
-        return False, 0, 0          # 前导被唤醒时刻切掉，无可用观测
+        return False, 0, 0
     rx_l = rx.copy()
-    rx_l[:iw] = 0.0
+    if iw > 0:
+        rx_l[:iw] = 0.0
 
-    # 噪声底取自唤醒后的空闲段（t_idle 中未被切掉的部分）；若整段被切掉，
-    # 退回用整帧功率的下分位估计，避免把置零样点算成噪声。
     tail = rx_l[iw:n_idle]
     if len(tail) >= 64:
         sigma2 = float(np.mean(np.abs(tail) ** 2))
@@ -570,45 +613,15 @@ def run_frame(esn0_db, scenario, opts, rng, r_repeat=None, n_f=None, hop0=None):
     n_hop = cfg["nsamp_hop"]
     n_sym = cfg["nsamp_sym"]
     if opts.get("ideal_sync"):
-        tau_hat, k0_hat = 0, k0
+        tau_hat = 0
     else:
-        # 前导重复次数必须与建帧时一致，否则累加会把数据段的相关值
-        # 叠到前导上（B2 单次前导时尤其明显），产生虚假峰位
         peak = sync_detect(rx_l, cfg, sigma2, r_repeat=r_repeat)
         if peak is None:
-            return False, 0, 0            # 相关峰未过门限：无符号判决可统计
-        # 由捕获到的峰反推帧起点。np.correlate(...,'valid') 的第 i 点对应
-        # 参考波形末端与样点 i 对齐，故峰位 i 表示帧起点在 i-Np+1 处。
-        n_tp = int(round(cfg["tp"] * cfg["fs"]))
-        period = n_tp + int(round(cfg["tgp"] * cfg["fs"]))
-        tau_hat = (peak - n_idle - n_tp + 1) % period
-        # 式 (3-19)：窗内相位由同步字段的已知图案判决；三个候选相位共用
-        # 一套支路，故各自建立滤波器组。
-        # 跳频点数 N_f=1 时各候选相位对应同一组支路频率，图案相位在本场景
-        # 不可观测（这正是“无频率分集”的固有性质），此时不做相位判决，
-        # 直接把候选相位判为真值，避免把“不可观测”误计为同步失败。
-        if len(freqs) < 2:
-            k0_hat = k0
-        else:
-            best, k0_hat = -1.0, None
-            for cand in (k0 - 1, k0, k0 + 1):
-                bank = NotchBank(cfg)
-                score = 0.0
-                for j in range(cfg["ns"]):
-                    # 一跳含 n_sym_hop 个符号，同步字段各符号发 m=0；
-                    # 累加同一跳内各符号的支路 0 包络以充分利用已知图案
-                    base_j = freqs[pattern[(cand + j) % len(pattern)]]
-                    brs = [base_j + m * cfg["df"] for m in range(cfg["M"])]
-                    for si in range(cfg["n_sym_hop"]):
-                        s0 = (n_idle + tau_hat + preamble_length(cfg, r_repeat)
-                              + j * n_hop + si * n_sym)
-                        env = bank.run(hop_on_seg(rx_l, s0, cfg), brs)
-                        score += env[0]
-                if score > best:
-                    best, k0_hat = score, cand
+            return False, 0, 0
+        # np.correlate(..., 'valid') 峰值下标即对齐参考波形起始样点
+        tau_hat = peak - n_idle
 
-    syn_ok = (abs(tau_hat / cfg["fs"]) <= cfg["ts"] / 2.0
-              and (k0_hat % len(pattern)) == (k0 % len(pattern)))
+    syn_ok = abs(tau_hat / cfg["fs"]) <= cfg["ts"] / 2.0
 
     start = n_idle + tau_hat + preamble_length(cfg, r_repeat) + cfg["ns"] * n_hop
     rx_bits = []
@@ -617,15 +630,11 @@ def run_frame(esn0_db, scenario, opts, rng, r_repeat=None, n_f=None, hop0=None):
         hop_i, sym_i = divmod(j, n_sym_hop)
         s0 = start + hop_i * n_hop + sym_i * n_sym
         seg = hop_on_seg(rx_l, s0, cfg)
-        base = freqs[pattern[(k0_hat + cfg["ns"] + hop_i) % len(pattern)]]
+        base = freqs[pattern[(k0 + cfg["ns"] + hop_i) % len(pattern)]]
         brs = [base + m * cfg["df"] for m in range(cfg["M"])]
         if opts.get("fft_demod"):
             env = fft_envelopes(seg, brs, cfg)
         else:
-            # 每个符号按式 (3-31) 重配支路参考频率；式 (3-28) 保证权值
-            # 在 20 ms 发声段内收敛，故各符号独立从零启动即可，无需跨符号
-            # 搬运一组与新频点并不匹配的旧权值。同一跳内各符号共用基准
-            # 频率、仅 MFSK 索引不同，跳边界仍只重配一次。
             env = hop_envelopes(seg, brs, cfg)
         m_hat = int(np.argmax(env))
         if max(env) <= cfg["gamma_h"]:
@@ -635,9 +644,6 @@ def run_frame(esn0_db, scenario, opts, rng, r_repeat=None, n_f=None, hop0=None):
                     for b in range(cfg["nbits_hop"])]
     rx_bits = np.array(rx_bits, dtype=int)
     err = int(np.sum(rx_bits != tx_bits))
-    # 与第 3.4 节“误码率与同步成功率分处统计”一致：未同步帧只计入 P_syn，
-    # 不进入 P_b 的比特分母——此时帧边界本就未知，其判决结果是随机的，
-    # 掺进 P_b 会把同步失败伪装成“判决错误”。
     if not syn_ok:
         return False, err, 0
     return True, err, n_bits
@@ -788,33 +794,25 @@ def _stft_db(x, cfg, nfft, hop, pad=0.0):
 
 
 def fig_frame_waveform():
-    """图 3.10：仿真生成的一帧 SFH-MFSK 信号的时频与波形。
-
-    按式 (3-8) 的帧结构组帧：R 次重复 LFM 前导 + 同步字段 N_s 跳 + 数据段
-    N_d 个符号（每跳 n_s 个符号，折合 N_d/n_s 跳）。三个子图分别给出整帧时频图、
-    前导的瞬时频率随时间的变化，以及数据段 4 跳/8 符号的时频放大，用于说明
-    “前导覆盖唤醒不确定窗、跳边界落在符号边界上、同一跳两符号共用基准频率、
-    符号落在 f_h + m·df”这几条与后文同步/解调直接相关的结构特征。
-    """
+    """图 3.9：仿真生成的一帧 SFH-MFSK 信号的时频与波形（正负扫频双 LFM 前导，无同步字段）。"""
     cfg = CONFIG
     freqs = hop_frequencies(cfg)
-    pattern = hopping_sequence(cfg["ns"] + cfg["nd_hop"], len(freqs), seed=cfg["seed"])
+    pattern = hopping_sequence(cfg["nd_hop"] + 4, len(freqs), seed=cfg["seed"])
     k0 = 0
     rng = np.random.default_rng(20241203)
     bits = rng.integers(0, 2, cfg["nd"] * cfg["nbits_hop"])
     tx = build_frame(bits, pattern, k0, cfg, freqs)
 
     n_pre = preamble_length(cfg)
-    n_hop, n_on = cfg["nsamp_hop"], cfg["nsamp_on"]
+    n_hop = cfg["nsamp_hop"]
     t_pre_end = n_pre / cfg["fs"] * 1e3
-    t_data = (n_pre + cfg["ns"] * n_hop) / cfg["fs"] * 1e3
     t_end = len(tx) / cfg["fs"] * 1e3
 
     fig = plt.figure(figsize=(6.6, 4.2))
     gs = fig.add_gridspec(2, 2, height_ratios=[1.3, 1.0], hspace=0.62,
                           wspace=0.30)
 
-    # (a) 整帧时频图：前导扫描、同步字段与数据段的跳变/子频点
+    # (a) 整帧时频图：前导上/下扫频双 LFM + 直接进入 20 跳数据段
     ax = fig.add_subplot(gs[0, :])
     fq, tt, s = _stft_db(tx, cfg, 1024, 256, pad=300.0)
     vmax = float(np.percentile(s, 99.9))
@@ -822,12 +820,9 @@ def fig_frame_waveform():
                   vmin=vmax - 55.0, vmax=vmax)
     for f in freqs:
         ax.axhline(f / 1e3, ls=":", color="w", linewidth=0.5, alpha=0.7)
-    for x in (t_pre_end, t_data):
-        ax.axvline(x, ls="--", color="w", linewidth=0.7, alpha=0.85)
-    # 字段条：整数帧的字段划分在坐标区上方给出，避免与谱图内容互相遮挡
-    for lab, a, b in (("前导 $R{=}2$", 0.0, t_pre_end),
-                      ("同步 $N_s{=}2$ 跳", t_pre_end, t_data),
-                      ("数据段 $N_d{=}20$ 跳/40 符号", t_data, t_end)):
+    ax.axvline(t_pre_end, ls="--", color="w", linewidth=0.8, alpha=0.9)
+    for lab, a, b in (("双 LFM 前导 (264 ms)", 0.0, t_pre_end),
+                      ("数据段：20 跳 / 40 符号（1200 ms）", t_pre_end, t_end)):
         x0, x1 = a / t_end, b / t_end
         ax.add_patch(plt.Rectangle((x0, 1.05), x1 - x0, 0.11,
                                    transform=ax.transAxes, facecolor="w",
@@ -839,31 +834,33 @@ def fig_frame_waveform():
     ax.set_ylim(cfg["f_lo"] / 1e3 - 0.3, cfg["f_hi"] / 1e3 + 0.3)
     ax.set_xlabel("时间 / ms", fontsize=8)
     ax.set_ylabel("频率 / kHz", fontsize=8)
-    ax.set_title("(a) 整帧时频图（白点线为跳频点表，虚线为字段边界）",
+    ax.set_title("(a) 整帧时频图（白点线为跳频基准，虚线为前导与数据边界）",
                  fontsize=8.5, pad=22)
     ax.tick_params(labelsize=7.5)
 
-    # (b) 前导的瞬时频率：R 次 LFM 扫描与保护间隔
+    # (b) 前导的瞬时频率：先上扫频、再下扫频
     ax = fig.add_subplot(gs[1, 0])
     seg = tx[:n_pre]
     inst = np.angle(seg[1:] * np.conj(seg[:-1])) * cfg["fs"] / (2 * np.pi) / 1e3
-    inst = np.where(np.abs(seg[:-1]) > 0.5, inst, np.nan)
+    mask = (np.abs(seg[:-1]) > 0.5) & (np.abs(seg[1:]) > 0.5)
+    inst = np.where(mask, inst, np.nan)
     t_seg = (np.arange(len(inst)) + 0.5) / cfg["fs"] * 1e3
-    ax.plot(t_seg, inst, color=C_N, linewidth=0.7)
+    ax.plot(t_seg, inst, color=C_N, linewidth=0.75)
     for k in range(2):
-        s0 = (k * (cfg["tp"] + cfg["tgp"]) + cfg["tp"]) / cfg["fs"] * 1e3
-        ax.axvspan(s0, s0 + cfg["tgp"] * 1e3, color="k", alpha=0.12)
-    ax.annotate("$T_p=128$ ms", xy=(52, 9.30), fontsize=6.5, color=C_N)
-    ax.annotate("$T_{gp}=4$ ms", xy=(190, 12.75), fontsize=6.5, color="k")
+        s0 = (k * (cfg["tp"] + cfg["tgp"]) + cfg["tp"]) * 1e3
+        ax.axvspan(s0, s0 + cfg["tgp"] * 1e3, color="k", alpha=0.14)
+    ax.text(64, 9.20, "上扫频\n($9{\\to}13$ kHz)", ha="center", va="bottom",
+            fontsize=6.2, color=C_N)
+    ax.text(196, 9.20, "下扫频\n($13{\\to}9$ kHz)", ha="center", va="bottom",
+            fontsize=6.2, color=C_N)
     ax.set_xlim(0, n_pre / cfg["fs"] * 1e3)
     ax.set_ylim(8.7, 13.5)
     ax.set_xlabel("时间 / ms", fontsize=8)
     ax.set_ylabel("瞬时频率 / kHz", fontsize=8)
-    ax.set_title("(b) 前导：$R$ 次 LFM 扫描", fontsize=8.5)
+    ax.set_title("(b) 前导：正负扫频双 LFM", fontsize=8.5)
     ax.tick_params(labelsize=7.5)
 
-    # (c) 数据段 4 跳/8 符号放大：跳频基准由图案给出，子频点相对基准偏移
-    # 慢跳频下一跳含两个符号，故 4 跳即覆盖 8 个符号、时长 4*T_h = 240 ms
+    # (c) 数据段前 4 跳/8 符号放大
     ax = fig.add_subplot(gs[1, 1])
     s0 = n_pre + cfg["ns"] * n_hop
     n_show_hop = 4
@@ -874,7 +871,6 @@ def fig_frame_waveform():
                   vmin=vmax - 55.0, vmax=vmax)
     for f in freqs:
         ax.axhline(f / 1e3, ls=":", color="w", linewidth=0.5, alpha=0.7)
-    # 细虚线为符号边界（T_s），粗虚线为跳边界（T_h）：显示两符号共用一跳基准
     for j in range(2 * n_show_hop + 1):
         bold = (j % cfg["n_sym_hop"] == 0)
         ax.axvline(j * n_sym / cfg["fs"] * 1e3, ls="--", color="w",
@@ -887,57 +883,51 @@ def fig_frame_waveform():
 
     fig.savefig(os.path.join(FIGDIR, "sim_sfh_frame.pdf"))
     plt.close(fig)
-    return dict(n_pre_ms=t_pre_end, t_data_ms=t_data, t_end_ms=t_end,
+    return dict(n_pre_ms=t_pre_end, t_end_ms=t_end,
                 n_hops=cfg["ns"] + cfg["nd_hop"], n_sym_hop=cfg["n_sym_hop"],
                 hop_bases=[float(f) for f in freqs],
-                data_pattern=[int(x) for x in
-                              pattern[cfg["ns"]:cfg["ns"] + 8]])
+                data_pattern=[int(x) for x in pattern[cfg["ns"]:cfg["ns"] + 8]])
 
 
 def fig_calibration():
-    """图 3.11：S1 校验与 Notch 支路包络收敛。"""
+    """图 3.10：S1 校验与 Notch 支路包络收敛。"""
     esn0 = np.arange(0, 22, 2.0)
     th = [pb_from_ps(theory_ser(x)) for x in esn0]
-    s1 = run_series(esn0, "S1", seed=1, tag="3.11 校准/Notch")
-    b1 = run_series(esn0, "S1", {"fft_demod": True}, seed=2, tag="3.11 校准/FFT")
+    s1 = run_series(esn0, "S1", seed=1, tag="3.10 校准/Notch")
+    b0 = run_series(esn0, "S1", {"ideal_sync": True}, seed=12, tag="3.10 校准/理想同步")
+    b1 = run_series(esn0, "S1", {"fft_demod": True}, seed=2, tag="3.10 校准/FFT")
 
     fig, axes = plt.subplots(1, 2, figsize=(6.6, 2.7))
     ax = axes[0]
     ax.semilogy(esn0, th, "k-", linewidth=1.2, label="式 (2-9) 理论")
     _plot_pb(ax, esn0, [x["pb"] for x in s1], marker="o", ls="-", color=C_N,
              label="并行 Notch")
+    _plot_pb(ax, esn0, [x["pb"] for x in b0], marker="^", ls=":", color=C_B0,
+             label="理想同步对照组")
     _plot_pb(ax, esn0, [x["pb"] for x in b1], marker="s", ls="--", color=C_B1,
              label="FFT 取峰（B1）")
     ax.set_xlabel(r"$E_s/N_0$ / dB")
     ax.set_ylabel("误比特率 $P_b$")
     ax.set_title("(a) S1 场景的解调校验", fontsize=9)
     ax.set_ylim(1e-4, 0.8)
-    ax.legend(fontsize=7.5, loc="lower left")
+    ax.legend(fontsize=7.0, loc="lower left")
     _log_axis(ax)
 
-    # (b) 正确支路与其余支路的包络收敛（式 3-26）
+    # (b) 正确支路（确定发送 m=0 符号）与非激活支路的权值包络收敛
     ax = axes[1]
     cfg = CONFIG
     freqs = hop_frequencies(cfg)
-    n_hop = cfg["nsamp_hop"]
-    rng = np.random.default_rng(7)
-    bits = rng.integers(0, 2, cfg["nd"] * cfg["nbits_hop"])
-    pattern = hopping_sequence(cfg["ns"] + cfg["nd_hop"] + 8, len(freqs), seed=cfg["seed"])
-    k0 = 2
-    tx = build_frame(bits, pattern, k0, cfg, freqs)
-    start = preamble_length(cfg) + cfg["ns"] * n_hop
-    base = freqs[pattern[k0]]
+    base = freqs[0]
     brs = [base + m * cfg["df"] for m in range(cfg["M"])]
     ks = np.arange(cfg["nsamp_on"])
-    # 只画收敛段：式 (3-28) 保证 mu 下 128 点内即收敛，前段全是零值启动的
-    # 暂态，画出来会把曲线压成一条贴着横轴的水平线，看不出收敛过程。
     n_show = 4 * int(round(1.0 / cfg["mu"]))
     n_show = min(n_show, cfg["nsamp_on"])
+    clean_sym = tone(cfg, base, cfg["nsamp_on"])
     for esn0_db, ls, a in ((6.0, ":", 0.9), (18.0, "-", 1.0)):
-        rx = add_awgn(tx, cfg, esn0_db, np.random.default_rng(11))
-        _, tr = hop_envelopes(hop_on_seg(rx, start, cfg), brs, cfg, record=True)
+        rx = add_awgn(clean_sym, cfg, esn0_db, np.random.default_rng(11))
+        _, tr = hop_envelopes(rx, brs, cfg, record=True)
         ax.plot(ks[:n_show], tr[:n_show, 0], ls, color=C_N, linewidth=a,
-                label=r"$H_1$，$E_s/N_0=%g$ dB" % esn0_db)
+                label=r"$H_0$，$E_s/N_0=%g$ dB" % esn0_db)
         for b in range(1, cfg["M"]):
             ax.plot(ks[:n_show], tr[:n_show, b], ls, color="#b0b0b0", linewidth=0.6,
                     label="其余支路" if (b == 1 and esn0_db == 18.0) else None)
@@ -945,13 +935,14 @@ def fig_calibration():
     ax.set_ylabel(r"支路包络 $H_i(k)$")
     ax.set_title("(b) 权值收敛与支路分辨", fontsize=9)
     ax.set_xlim(0, n_show)
-    ax.legend(fontsize=7.5, loc="lower right")
+    ax.set_ylim(0, 1.65)
+    ax.legend(fontsize=7.0, loc="upper left", ncol=1)
     fig.tight_layout(pad=0.4)
     fig.savefig(os.path.join(FIGDIR, "sim_sfh_calibration.pdf"))
     plt.close(fig)
     return dict(esn0=esn0.tolist(), theory=th,
-                s1=[x["pb"] for x in s1], b1=[x["pb"] for x in b1],
-                psyn=[x["psyn"] for x in s1])
+                s1=[x["pb"] for x in s1], b0=[x["pb"] for x in b0],
+                b1=[x["pb"] for x in b1], psyn=[x["psyn"] for x in s1])
 
 
 def fig_channel():
@@ -993,8 +984,8 @@ def fig_channel():
         leak.append(env[0] / max(max(env), 1e-12))
     ax.plot(offs, leak, "o-", color=C_N, markersize=2.6)
     ax.axvline(cfg["df"] / 2.0, ls=":", color=C_B1, linewidth=1.0)
-    ax.annotate(r"$\Delta f/2$", xy=(cfg["df"] / 2.0, 0.62),
-                xytext=(cfg["df"] / 2.0 + 20, 0.72), fontsize=7.5,
+    ax.annotate(r"$\Delta f/2$", xy=(cfg["df"] / 2.0, 0.48),
+                xytext=(cfg["df"] / 2.0 - 52, 0.44), fontsize=7.5,
                 color=C_B1, arrowprops=dict(arrowstyle="-", color=C_B1,
                                             linewidth=0.6))
     ax.set_xlabel("残余频偏 / Hz")
@@ -1066,14 +1057,14 @@ def fig_jamming():
 
 
 def fig_ablation():
-    """图 3.14：四组对照的消融。"""
+    """图 3.13：四组对照的消融（含误比特率、同步成功率与完整帧成功率三子图）。"""
     esn0 = np.arange(0, 22, 2.0)
-    base = run_series(esn0, "S3", seed=6, tag="3.14 本文方案")
-    b0 = run_series(esn0, "S3", {"ideal_sync": True}, seed=7, tag="3.14 B0 理想同步")
-    b1 = run_series(esn0, "S3", {"fft_demod": True}, seed=8, tag="3.14 B1 频谱解调")
-    b2 = run_series(esn0, "S3", seed=9, tag="3.14 B2 单次前导", r_repeat=1)
+    base = run_series(esn0, "S3", seed=6, tag="3.13 本文方案")
+    b0 = run_series(esn0, "S3", {"ideal_sync": True}, seed=7, tag="3.13 B0 理想同步")
+    b1 = run_series(esn0, "S3", {"fft_demod": True}, seed=8, tag="3.13 B1 频谱解调")
+    b2 = run_series(esn0, "S3", seed=9, tag="3.13 B2 单段前导", r_repeat=1)
 
-    fig, axes = plt.subplots(1, 2, figsize=(6.6, 2.7))
+    fig, axes = plt.subplots(1, 3, figsize=(6.9, 2.45))
     ax = axes[0]
     _plot_pb(ax, esn0, [x["pb"] for x in base], marker="o", ls="-", color=C_N,
              label="本文方案")
@@ -1082,34 +1073,48 @@ def fig_ablation():
     _plot_pb(ax, esn0, [x["pb"] for x in b1], marker="s", ls="--", color=C_B1,
              label="B1 频谱解调")
     _plot_pb(ax, esn0, [x["pb"] for x in b2], marker="d", ls="-.", color=C_B2,
-             label="B2 单次前导")
-    ax.set_xlabel(r"$E_s/N_0$ / dB")
-    ax.set_ylabel("误比特率 $P_b$")
-    ax.set_title("(a) 误比特率消融", fontsize=9)
+             label="B2 单段前导")
+    ax.set_xlabel(r"$E_s/N_0$ / dB", fontsize=8)
+    ax.set_ylabel("误比特率 $P_b$", fontsize=8)
+    ax.set_title("(a) 误比特率消融", fontsize=8.5)
     ax.set_ylim(1e-4, 0.8)
-    ax.legend(fontsize=7, loc="lower left")
+    ax.legend(fontsize=6.2, loc="lower left")
+    ax.tick_params(labelsize=7.5)
     _log_axis(ax)
 
     ax = axes[1]
     ax.plot(esn0, [x["psyn"] for x in base], "o-", color=C_N,
-            label=r"$P_{\mathrm{syn}}$，$R=2$")
+            label="双 LFM 联合（本文）")
     ax.plot(esn0, [x["psyn"] for x in b2], "d--", color=C_B2,
-            label=r"$P_{\mathrm{syn}}$，$R=1$（B2）")
-    ax.plot(esn0, [x["pframe"] for x in base], "^:", color=C_B1,
-            label=r"$P_{\mathrm{frame}}$，$R=2$")
-    ax.set_xlabel(r"$E_s/N_0$ / dB")
-    ax.set_ylabel("成功率")
-    ax.set_title("(b) 同步与整帧成功", fontsize=9)
+            label="单段上扫频（B2）")
+    ax.set_xlabel(r"$E_s/N_0$ / dB", fontsize=8)
+    ax.set_ylabel(r"同步成功率 $P_{\mathrm{syn}}$", fontsize=8)
+    ax.set_title("(b) 同步成功率", fontsize=8.5)
     ax.set_ylim(-0.03, 1.03)
-    ax.legend(fontsize=7, loc="lower right")
-    fig.tight_layout(pad=0.4)
+    ax.legend(fontsize=6.2, loc="lower right")
+    ax.tick_params(labelsize=7.5)
+
+    ax = axes[2]
+    ax.plot(esn0, [x["pframe"] for x in base], "o-", color=C_N, label="本文方案")
+    ax.plot(esn0, [x["pframe"] for x in b0], "^:", color=C_B0, label="B0 理想同步")
+    ax.plot(esn0, [x["pframe"] for x in b1], "s--", color=C_B1, label="B1 频谱解调")
+    ax.plot(esn0, [x["pframe"] for x in b2], "d-.", color=C_B2, label="B2 单段前导")
+    ax.set_xlabel(r"$E_s/N_0$ / dB", fontsize=8)
+    ax.set_ylabel(r"完整帧成功率 $P_{\mathrm{frame}}$", fontsize=8)
+    ax.set_title("(c) 完整帧成功率", fontsize=8.5)
+    ax.set_ylim(-0.03, 1.03)
+    ax.legend(fontsize=6.2, loc="upper left")
+    ax.tick_params(labelsize=7.5)
+
+    fig.tight_layout(pad=0.35)
     fig.savefig(os.path.join(FIGDIR, "sim_sfh_ablation.pdf"))
     plt.close(fig)
     return dict(esn0=esn0.tolist(),
                 pb={"S": [x["pb"] for x in base], "B0": [x["pb"] for x in b0],
                     "B1": [x["pb"] for x in b1], "B2": [x["pb"] for x in b2]},
                 psyn={"S": [x["psyn"] for x in base], "B2": [x["psyn"] for x in b2]},
-                pframe=[x["pframe"] for x in base])
+                pframe={"S": [x["pframe"] for x in base], "B0": [x["pframe"] for x in b0],
+                        "B1": [x["pframe"] for x in b1], "B2": [x["pframe"] for x in b2]})
 
 
 def fig_notch():
@@ -1221,55 +1226,66 @@ def fig_notch():
 def report(out):
     """把正文要引用的数值打印出来，便于逐条核对，不写入正文。"""
     fw = out["frame_waveform"]
-    print("\n--- 图 3.10 帧结构 ---")
-    print(f"  前导 {fw['n_pre_ms']:.0f} ms / 同步字段至 "
-          f"{fw['t_data_ms']:.0f} ms / 帧尾 {fw['t_end_ms']:.0f} ms，"
+    print("\n--- 图 3.9 帧结构 ---")
+    print(f"  前导 {fw['n_pre_ms']:.0f} ms / 帧尾 {fw['t_end_ms']:.0f} ms，"
           f"共 {fw['n_hops']} 跳（每跳 {fw['n_sym_hop']} 符号）")
     print(f"  跳频点表 {fw['hop_bases']} Hz，数据段前 8 跳图案索引 "
           f"{fw['data_pattern']}")
     cal = out["calibration"]
-    print("\n--- 图 3.11(a) S1 校验（Pb）---")
-    for x, t, s1, b1 in zip(cal["esn0"], cal["theory"], cal["s1"], cal["b1"]):
-        print(f"  {x:5.1f} dB  理论={t:.4e}  Notch={s1:.4e}  FFT={b1:.4e}")
+    print("\n--- 图 3.10(a) S1 校验（Pb & Psyn）---")
+    for x, t, s1, b0, b1, ps in zip(cal["esn0"], cal["theory"], cal["s1"],
+                                    cal["b0"], cal["b1"], cal["psyn"]):
+        print(f"  {x:5.1f} dB  理论={t:.4e}  Notch={s1:.4e}  B0={b0:.4e}  FFT={b1:.4e}  Psyn={ps:.2f}")
     ch = out["channel"]
-    print("\n--- 图 3.12(a) S1/S2/S3（Pb）---")
+    print("\n--- 图 3.11(a) S1/S2/S3（Pb & Psyn）---")
     for i, x in enumerate(ch["esn0"]):
-        print(f"  {x:5.1f} dB  S1={ch['pb']['S1'][i]:.4e} "
-              f"S2={ch['pb']['S2'][i]:.4e} S3={ch['pb']['S3'][i]:.4e}")
-    print("\n--- 图 3.12(b) 频偏泄漏 ---")
+        print(f"  {x:5.1f} dB  S1={ch['pb']['S1'][i]:.4e} (Psyn={ch['psyn']['S1'][i]:.2f}) "
+              f"S2={ch['pb']['S2'][i]:.4e} (Psyn={ch['psyn']['S2'][i]:.2f}) "
+              f"S3={ch['pb']['S3'][i]:.4e} (Psyn={ch['psyn']['S3'][i]:.2f})")
+    print("\n--- 图 3.11(b) 频偏泄漏 ---")
     for o, l in zip(ch["offs"][::5], ch["leak"][::5]):
         print(f"  偏 {o:4d} Hz  占比 {l:.3f}")
     jm = out["jamming"]
-    print(f"\n--- 图 3.13 JSR 扫变（S4，Es/N0={jm['esn0']:g} dB）---")
+    print(f"\n--- 图 3.12 JSR 扫变（S4，Es/N0={jm['esn0']:g} dB）---")
     for i, j in enumerate(jm["jsr"]):
         print(f"  {j:4d} dB  Pb 跳频4={jm['pb_hop'][i]:.4e} 跳频2={jm['pb_half'][i]:.4e} "
               f"固定={jm['pb_fix'][i]:.4e}  Pframe 跳频4={jm['pf_hop'][i]:.3f} "
               f"跳频2={jm['pf_half'][i]:.3f} 固定={jm['pf_fix'][i]:.3f}")
     ab = out["ablation"]
-    print("\n--- 图 3.14 消融（S3）---")
+    print("\n--- 图 3.13 消融（S3）---")
     for i, x in enumerate(ab["esn0"]):
-        print(f"  {x:5.1f} dB  S={ab['pb']['S'][i]:.4e} B0={ab['pb']['B0'][i]:.4e} "
-              f"B1={ab['pb']['B1'][i]:.4e} B2={ab['pb']['B2'][i]:.4e}  "
-              f"Psyn S={ab['psyn']['S'][i]:.2f} B2={ab['psyn']['B2'][i]:.2f} "
-              f"Pframe={ab['pframe'][i]:.2f}")
+        print(f"  {x:5.1f} dB  Pb: S={ab['pb']['S'][i]:.4e} B0={ab['pb']['B0'][i]:.4e} "
+              f"B1={ab['pb']['B1'][i]:.4e} B2={ab['pb']['B2'][i]:.4e} | "
+              f"Psyn: S={ab['psyn']['S'][i]:.2f} B2={ab['psyn']['B2'][i]:.2f} | "
+              f"Pfrm: S={ab['pframe']['S'][i]:.2f} B0={ab['pframe']['B0'][i]:.2f} "
+              f"B1={ab['pframe']['B1'][i]:.2f} B2={ab['pframe']['B2'][i]:.2f}")
 
 
-def main():
+def main(only=None):
     os.makedirs(FIGDIR, exist_ok=True)
     print(f"[sim] N_fr={CONFIG['n_frames']} 帧/点，"
           f"{_n_workers()} 进程并行", flush=True)
+    tasks = (("frame_waveform", fig_frame_waveform),
+             ("notch", fig_notch), ("calibration", fig_calibration),
+             ("channel", fig_channel),
+             ("jamming", fig_jamming), ("ablation", fig_ablation))
     out = {}
     t_all = time.time()
-    for name, fn in (("frame_waveform", fig_frame_waveform),
-                     ("notch", fig_notch), ("calibration", fig_calibration),
-                     ("channel", fig_channel),
-                     ("jamming", fig_jamming), ("ablation", fig_ablation)):
+    for name, fn in tasks:
+        if only and name not in only:
+            continue
         print(f"\n[sim] ===== {name} 开始 =====", flush=True)
         t0 = time.time()
         out[name] = fn()
         print(f"[sim] ===== {name} 完成，用时 {time.time() - t0:.1f}s =====",
               flush=True)
-    report(out)
+    if len(out) == len(tasks):
+        report(out)
+    else:
+        import json
+        print("\n[sim] 部分完成结果摘要:", flush=True)
+        for k, v in out.items():
+            print(f"  [{k}] {json.dumps(v, ensure_ascii=False)}")
     print(f"\n[sim] 全部完成，总用时 {time.time() - t_all:.1f}s", flush=True)
 
 
@@ -1281,13 +1297,16 @@ if __name__ == "__main__":
                     help="并行进程数，0 表示自动取 CPU 核数")
     ap.add_argument("-n", "--frames", type=int, default=0,
                     help="每点蒙特卡洛帧数，0 表示用 CONFIG['n_frames']")
+    ap.add_argument("--only", type=str, default="",
+                    help="仅运行逗号分隔的图组，例如 jamming,ablation")
     args = ap.parse_args()
     if args.workers:
         CONFIG["workers"] = args.workers
     if args.frames:
         CONFIG["n_frames"] = args.frames
+    only_set = {s.strip() for s in args.only.split(",") if s.strip()} if args.only else None
     try:
-        main()
+        main(only=only_set)
     finally:
         if _POOL is not None:
             _POOL.close()
