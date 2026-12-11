@@ -1,63 +1,53 @@
-% SFH-MFSK 通信系统接收端原理结构（由 body/chap03.tex 以 \input 引入，单位 cm）
-% 走线原则：主信号链位于 y=0 自左向右推进；前置带通滤波后引出并联检测分支驱动
-% 双 LFM 同步捕获，再由同步输出虚线分别控制伪码发生器与 MFSK 解调时隙网格，
-% 全程无交叉走线。虚线框标注通用混频解调与第 3.3.2 节数字域 Notch 滤波器组的等价对应。
+% SFH-MFSK 通信系统接收端物理模型（由 body/chap03.tex 以 \input 引入，单位 cm）
 \tikzset{
-  rx blk/.style={draw, rectangle, minimum height=0.82cm, inner sep=2pt,
+  rx blk/.style={draw, rectangle, minimum height=0.80cm, inner sep=2pt,
     align=center, font=\footnotesize, line width=0.5pt, fill=white},
   rx ctl/.style={draw, rectangle, rounded corners=2pt, minimum height=0.78cm, inner sep=2pt,
     align=center, font=\footnotesize, line width=0.5pt, fill=black!5},
-  rx term/.style={draw, rectangle, rounded corners=2pt, minimum height=0.82cm, inner sep=2pt,
+  rx term/.style={draw, rectangle, rounded corners=2pt, minimum height=0.80cm, inner sep=2pt,
     align=center, font=\footnotesize, line width=0.5pt, fill=black!10},
-  rx mul/.style={draw, circle, inner sep=0pt, minimum size=0.60cm,
-    font=\footnotesize, line width=0.5pt, fill=white},
-  rx grp/.style={draw, dashed, line width=0.45pt, rounded corners=2pt, fill=black!2},
+  rx mix/.style={draw, circle, minimum size=0.55cm, inner sep=0pt, line width=0.5pt, fill=white},
   rx arr/.style={-latex, line width=0.5pt},
   rx ctlarr/.style={-latex, dashed, line width=0.45pt},
   rx tag/.style={font=\scriptsize}
 }
 
-% ---------------- 数字域等效合并虚线框（先画背景，主链节点覆盖其上） ----------------
-\draw[rx grp] (6.45,-0.74) rectangle (13.15,1.02);
-\node[rx tag, anchor=north] at (9.80,0.96)
-  {数字域由并行自适应 Notch 滤波器组合并实现（第~\ref{sec:chap03_notch}~节）};
-
-% ---------------- 主信号链（y = 0） ----------------
-\node[rx term, text width=1.65cm] (rx-trans) at (1.75,0)  {收发合置\\[-1pt]换能器};
-\node[rx blk,  text width=2.25cm] (rx-front) at (4.35,0)  {前置放大与\\[-1pt]$9\text{--}13\,\mathrm{kHz}$ 带通};
-\node[rx mul]                     (rx-mix)   at (7.10,0)  {$\times$};
-\node[rx blk,  text width=1.55cm] (rx-bpf)   at (9.25,0)  {中频带通\\[-1pt]滤波};
-\node[rx blk,  text width=1.95cm] (rx-mfsk)  at (11.85,0) {MFSK\\[-1pt]非相干解调};
-
-% 左侧入射声波示意
-\foreach \r in {0.22,0.38,0.54}{%
-  \draw[line width=0.45pt] (0.76,0) ++(154:\r) arc (154:206:\r);
+% ---------------- 左侧入射声波与主信号链（y = 0） ----------------
+\foreach \r in {0.20,0.35,0.50}{%
+  \draw[line width=0.45pt] (0.30,0) ++(154:\r) arc (154:206:\r);
 }
-\node[rx tag, align=center] at (0.38,0.62) {$r(t)$};
+\node[rx tag] at (0.00,0.55) {$r(t)$};
 
-% 主链连线
-\draw[rx arr] (rx-trans.east) -- (rx-front.west);
-\draw[rx arr] (rx-front.east) -- (rx-mix.west);
-\draw[rx arr] (rx-mix.east) -- node[rx tag, above=1pt] {$r_{\mathrm{IF}}(t)$} (rx-bpf.west);
-\draw[rx arr] (rx-bpf.east) -- (rx-mfsk.west);
-\draw[rx arr] (rx-mfsk.east) -- node[rx tag, above=1pt] {$\{\hat d_k\}$} (13.85,0);
+\node[rx term, text width=1.30cm] (rx-trans) at (1.05,0)  {收发合置\\[-1pt]换能器};
+\node[rx blk,  text width=1.55cm] (rx-afe)   at (2.95,0)  {模拟前端\\[-1pt]放大与滤波};
+\node[rx ctl,  text width=1.35cm] (rx-wake)  at (4.75,0)  {硬件休眠\\[-1pt]唤醒电路};
+\node[rx blk,  text width=0.90cm] (rx-adc)   at (6.30,0)  {模数\\[-1pt]转换};
+\node[rx mix]                     (rx-mix)   at (8.05,0)  {$\times$};
+\node[rx blk,  text width=1.70cm] (rx-det)   at (9.75,0)  {MFSK 非相干\\[-1pt]能量检测};
+\node[rx blk,  text width=1.60cm] (rx-dec)   at (11.95,0) {判决与\\[-1pt]帧校验};
 
-% ---------------- 并联同步分支与跳频本振控制链 ----------------
-\coordinate (rx-tap) at (5.98,0);
-\fill (rx-tap) circle (1.1pt);
+\draw[rx arr] (rx-trans.east) -- (rx-afe.west);
+\draw[rx arr] (rx-afe.east)   -- (rx-wake.west);
+\draw[rx arr] (rx-wake.east)  -- (rx-adc.west);
+\draw[rx arr] (rx-adc.east)   -- (rx-mix.west);
+\node[rx tag, above=2pt] at (7.20,0) {$r(n)$};
+\draw[rx arr] (rx-mix.east)   -- (rx-det.west);
+\draw[rx arr] (rx-det.east)   -- (rx-dec.west);
+\draw[rx arr] (rx-dec.east)   -- (13.80,0);
+\node[rx tag, above=2pt] at (13.30,0) {$\{\hat d_k\}$};
 
-\node[rx ctl, text width=2.25cm] (rx-sync)  at (3.95,-1.80) {双 LFM\\[-1pt]同步捕获};
-\node[rx ctl, text width=2.25cm] (rx-synth) at (7.10,-1.80) {频率合成器};
-\node[rx ctl, text width=2.25cm] (rx-code)  at (7.10,-3.10) {固定初态\\[-1pt]伪码发生器};
+% ---------------- 硬件休眠自旋环路 ----------------
+\draw[rx ctlarr] ([xshift=-0.35cm]rx-wake.north) -- ++(0,0.45) -| node[rx tag, above=1pt, pos=0.25] {未唤醒（自旋休眠）} ([xshift=0.35cm]rx-wake.north);
 
-% 滤波后信号分支接入同步捕获
-\draw[rx arr] (rx-tap) -- (5.98,-0.92) -| (rx-sync.north);
+% ---------------- 下方同步与跳频控制链（y = -1.95） ----------------
+\coordinate (rx-dig-tap) at (7.20,0);
+\fill (rx-dig-tap) circle (1.1pt);
+\node[rx ctl, text width=1.50cm] (rx-sync) at (4.90,-1.95) {双 LFM\\[-1pt]联合同步};
+\node[rx ctl, text width=1.90cm] (rx-hop)  at (8.05,-1.95) {跳频序列发生器\\[-1pt]与频率合成};
 
-% 本振注入混频器
-\draw[rx arr] (rx-synth.north) -- node[rx tag, anchor=west, xshift=2pt] {$f_h(l)$} (rx-mix.south);
-\draw[rx arr] (rx-code.north)  -- node[rx tag, anchor=west, xshift=2pt] {$\{\pi(l)\}$} (rx-synth.south);
-
-% 同步输出：上分支驱动伪码发生器，下分支沿底部通至解调器（无交叉）
-\draw[rx ctlarr] (rx-sync.south) -- (3.95,-3.10) -- node[rx tag, above=1pt] {$\hat\tau$} (rx-code.west);
-\fill (3.95,-3.10) circle (1.0pt);
-\draw[rx ctlarr] (3.95,-3.10) -- (3.95,-4.05) -- node[rx tag, above=1pt] {帧内时隙网格 $t_l$} (11.85,-4.05) -- (rx-mfsk.south);
+\draw[rx arr]    (rx-dig-tap) -- (7.20,-1.00) -- (4.90,-1.00) -- (rx-sync.north);
+\draw[rx ctlarr] (rx-sync.east) -- node[rx tag, above=2pt] {$\hat\tau$} (rx-hop.west);
+\draw[rx arr]    (rx-hop.north) -- node[rx tag, anchor=west, xshift=3pt] {$f_h(l)$} (rx-mix.south);
+\draw[rx ctlarr] (rx-hop.east)  -- (9.75,-1.95) -- node[rx tag, anchor=west, xshift=3pt, pos=0.45] {$t_l$} (rx-det.south);
+\draw[rx ctlarr] (rx-sync.south) -- (4.90,-3.05);
+\node[rx tag, anchor=west] at (5.00,-2.85) {测距时间戳 $t_2$};
