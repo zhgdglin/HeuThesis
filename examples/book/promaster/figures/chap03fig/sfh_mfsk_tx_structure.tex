@@ -1,0 +1,42 @@
+% SFH-MFSK 通信系统发送端原理结构（由 body/chap03.tex 以 \input 引入，单位 cm）
+% 走线原则：主信号链自左向右单排推进，跳频频率合成链置于混频器正下方竖直注入，
+% 避免斜线与回折；字号与线宽统一为 \footnotesize / 0.5pt，与全书其余框图协调。
+\tikzset{
+  tx blk/.style={draw, rectangle, minimum height=0.82cm, inner sep=2pt,
+    align=center, font=\footnotesize, line width=0.5pt, fill=white},
+  tx ctl/.style={draw, rectangle, rounded corners=2pt, minimum height=0.78cm, inner sep=2pt,
+    align=center, font=\footnotesize, line width=0.5pt, fill=black!5},
+  tx term/.style={draw, rectangle, rounded corners=2pt, minimum height=0.82cm, inner sep=2pt,
+    align=center, font=\footnotesize, line width=0.5pt, fill=black!10},
+  tx mul/.style={draw, circle, inner sep=0pt, minimum size=0.60cm,
+    font=\footnotesize, line width=0.5pt, fill=white},
+  tx arr/.style={-latex, line width=0.5pt},
+  tx tag/.style={font=\scriptsize}
+}
+
+% ---------------- 主信号链（y = 0） ----------------
+\node[tx blk, text width=1.65cm]  (tx-src)   at (1.90,0)  {信源与\\[-1pt]帧编码};
+\node[tx blk, text width=1.90cm]  (tx-mfsk)  at (4.45,0)  {MFSK 调制\\[-1pt]{\scriptsize （$m_k\Delta f$）}};
+\node[tx mul]                     (tx-mix)   at (6.95,0)  {$\times$};
+\node[tx blk, text width=1.85cm]  (tx-amp)   at (9.45,0)  {带通滤波\\[-1pt]与功放};
+\node[tx term, text width=1.75cm] (tx-trans) at (12.00,0) {收发合置\\[-1pt]换能器};
+
+% 主链连线与物理量标注
+\draw[tx arr] (0.15,0) -- node[tx tag, above=1pt] {$\{d_k\}$} (tx-src.west);
+\draw[tx arr] (tx-src.east) -- (tx-mfsk.west);
+\draw[tx arr] (tx-mfsk.east) -- node[tx tag, above=1pt] {$a(t)$} (tx-mix.west);
+\draw[tx arr] (tx-mix.east) -- (tx-amp.west);
+\draw[tx arr] (tx-amp.east) -- (tx-trans.west);
+
+% 换能器右侧声波辐射示意
+\foreach \r in {0.22,0.38,0.54}{%
+  \draw[line width=0.45pt] (13.02,0) ++(-26:\r) arc (-26:26:\r);
+}
+\node[tx tag, align=center] at (13.45,0.65) {发射声波\\[-1pt]$s(t)$};
+
+% ---------------- 跳频控制链（混频器下方竖直注入） ----------------
+\node[tx ctl, text width=2.35cm] (tx-synth) at (6.95,-1.55) {频率合成器};
+\node[tx ctl, text width=2.35cm] (tx-code)  at (6.95,-2.85) {固定初态\\[-1pt]伪码发生器};
+
+\draw[tx arr] (tx-synth.north) -- node[tx tag, anchor=west, xshift=2pt] {$f_h(l)$} (tx-mix.south);
+\draw[tx arr] (tx-code.north) -- node[tx tag, anchor=west, xshift=2pt] {$\{\pi(l)\}$} (tx-synth.south);

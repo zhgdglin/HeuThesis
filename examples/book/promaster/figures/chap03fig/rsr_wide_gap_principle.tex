@@ -1,0 +1,97 @@
+% 随机平移替代法与宽间隔符号映射原理示意（由 body/chap03.tex 以 \input 引入，单位 cm）
+% 左 (a) 随机平移替代法的频隙划分：围绕上一跳 s_u(l-1) 划分“窄点”区域与宽间隔可选区；
+% 右 (b) 宽间隔序列生成与符号映射流程：m 序列生成 -> 间隔判定/平移替代 -> 频点映射 -> 跳内 MFSK 映射。
+\definecolor{fhblue}{RGB}{72,133,189}%
+\definecolor{fhorange}{RGB}{217,112,40}%
+\tikzset{
+  rsr blk/.style={draw, rectangle, minimum height=0.72cm, inner sep=2pt,
+    align=center, font=\footnotesize, line width=0.5pt, fill=white},
+  rsr chk/.style={draw, rectangle, rounded corners=2pt, minimum height=0.72cm, inner sep=2pt,
+    align=center, font=\footnotesize, line width=0.5pt, fill=fhorange!12},
+  rsr sub/.style={draw, rectangle, rounded corners=2pt, minimum height=0.72cm, inner sep=2pt,
+    align=center, font=\footnotesize, line width=0.5pt, fill=fhblue!12},
+  rsr sym/.style={draw, rectangle, rounded corners=2pt, minimum height=0.72cm, inner sep=2pt,
+    align=center, font=\footnotesize, line width=0.5pt, fill=black!8},
+  rsr gry/.style={draw, rectangle, rounded corners=2pt, minimum height=0.72cm, inner sep=2pt,
+    align=center, font=\footnotesize, line width=0.5pt, fill=black!5},
+  rsr arr/.style={-latex, line width=0.5pt},
+  rsr tag/.style={font=\scriptsize},
+  rsr cap/.style={font=\wuhao\songti}
+}
+
+% ---------------- 左面板 (a) 随机平移替代法的频隙划分 ----------------
+\begin{scope}[shift={(0,0)}]
+  % 扇区填充：上方橙色“窄点”区域（34..146 度），下方蓝色宽间隔可选区（160..380 度）
+  \fill[fhorange!16] (0,0) -- (34:1.85) arc (34:146:1.85) -- cycle;
+  \fill[fhblue!15]   (0,0) -- (160:1.85) arc (160:380:1.85) -- cycle;
+
+  % 外弧边框
+  \draw[draw=fhorange, line width=2.8pt] (34:1.85) arc (34:146:1.85);
+  \draw[draw=fhblue, line width=2.8pt]   (160:1.85) arc (160:380:1.85);
+
+  % 5 个黑色实心端点：上一跳 s_u(l-1)、窄点边界、宽间隔起始边界
+  \foreach \ang in {90, 146, 34, 160, 20}{%
+    \fill[black] (\ang:1.85) circle (2.1pt);
+  }
+
+  % 径向细引线（0.45pt）
+  \draw[line width=0.45pt] (90:1.85)  -- (90:2.62);
+  \draw[line width=0.45pt] (146:1.85) -- (146:2.25);
+  \draw[line width=0.45pt] (34:1.85)  -- (34:2.25);
+  \draw[line width=0.45pt] (160:1.85) -- (160:2.55);
+  \draw[line width=0.45pt] (20:1.85)  -- (20:2.55);
+
+  % 顶部参考频隙标注
+  \node[rsr tag, anchor=south] at (90:2.64) {$s_{\boldsymbol{u}}(l-1)$};
+
+  % 内外双层外弧标注：窄点半宽 d-1，宽间隔边界 d
+  \draw[-latex, line width=0.45pt] (90:2.15) arc (90:146:2.15);
+  \draw[-latex, line width=0.45pt] (90:2.15) arc (90:34:2.15);
+  \node[rsr tag, anchor=east] at (148:2.18) {$d-1$};
+  \node[rsr tag, anchor=west] at (32:2.18)  {$d-1$};
+
+  \draw[-latex, line width=0.45pt] (90:2.45) arc (90:160:2.45);
+  \draw[-latex, line width=0.45pt] (90:2.45) arc (90:20:2.45);
+  \node[rsr tag, anchor=east] at (162:2.48) {$d$};
+  \node[rsr tag, anchor=west] at (18:2.48)  {$d$};
+
+  % 扇区内文字说明
+  \node[rsr tag, align=center] at (0,1.05) {``窄点''区域\\[-1pt]{\scriptsize（间隔 $<d$）}};
+  \node[rsr tag, align=center] at (0,-0.82) {宽间隔可选区\\[-1pt]{\scriptsize（间隔 $\ge d$）}};
+
+  % 平移替代示意弧（避开上下文字）
+  \fill[fhorange] (126:1.65) circle (1.8pt);
+  \fill[fhblue]   (220:1.65) circle (1.8pt);
+  \draw[dashed, -latex, draw=black!70, line width=0.55pt]
+    (126:1.65) to[bend right=24] (220:1.65);
+  \node[rsr tag, fill=white, inner sep=1pt] at (-0.72,0.05) {平移替代};
+
+  \node[rsr cap] at (0,-2.55) {(a) 随机平移替代法的频隙划分};
+\end{scope}
+
+% ---------------- 右面板 (b) 宽间隔序列生成与符号映射流程 ----------------
+% 主列居中于 x = 5.90，右侧分支框居中于 x = 9.20（右边界 <= 10.25）
+\node[rsr blk, text width=3.35cm] (g1) at (5.90,2.48)
+  {$m$ 序列与\\[-1pt]非连续 L-G 抽头};
+\node[rsr chk, text width=3.35cm] (g2) at (5.90,1.25)
+  {间隔判定：$|s_{\boldsymbol{u}}(l)-\tilde{s}_{\boldsymbol{u}}(l-1)|\ge d$？};
+\node[rsr sub, text width=1.95cm] (g-rsr) at (9.20,1.25)
+  {确定性随机\\[-1pt]平移替代};
+\node[rsr blk, text width=3.35cm] (g3) at (5.90,-0.14)
+  {可用频点映射 $\pi(l)=\mathcal{M}(\tilde{s}_{\boldsymbol{u}}(l))$};
+\node[rsr sym, text width=3.35cm] (g4) at (5.90,-1.42)
+  {跳内符号映射：$f_k=f_h(l)+m_k\Delta f$};
+\node[rsr gry, text width=1.95cm] (g-gray) at (9.20,-1.42)
+  {待发比特\\[-1pt]Gray 映射};
+
+% 主干连线与汇合点（y = 0.56）
+\draw[rsr arr] (g1.south) -- node[rsr tag, anchor=west, xshift=2pt] {$s_{\boldsymbol{u}}(l)$} (g2.north);
+\draw[rsr arr] (g2.east)  -- node[rsr tag, above=1pt] {否} (g-rsr.west);
+\coordinate (g-merge) at (5.90,0.56);
+\draw[rsr arr] (g2.south) -- node[rsr tag, anchor=east, xshift=-2pt, pos=0.28] {是} (g3.north);
+\draw[rsr arr] (g-rsr.south) |- (g-merge);
+\node[rsr tag, anchor=north] at (8.10,0.52) {$\tilde{s}_{\boldsymbol{u}}(l)$};
+\draw[rsr arr] (g3.south) -- node[rsr tag, anchor=west, xshift=2pt] {$f_h(l)=f_{\pi(l)}$} (g4.north);
+\draw[rsr arr] (g-gray.west) -- node[rsr tag, above=1pt] {$m_k$} (g4.east);
+
+\node[rsr cap] at (6.85,-2.55) {(b) 宽间隔序列生成与符号映射流程};
