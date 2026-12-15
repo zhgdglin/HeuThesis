@@ -1,11 +1,13 @@
 % 声学释放器水声通信共用帧结构及接收处理对应关系示意图（由 body/chap02.tex 以 \input 引入，单位 cm）
-% 布局自上而下：通用功能段括注 → 本文六字段帧结构（含保护间隔） → 接收端四步处理顺序。
+% 布局自上而下：通用功能段括注 → 本文六字段帧结构（含帧头保护间隔） → 单跳双码元局部放大（含码元内保护间隔） → 接收端四步处理顺序。
 \tikzset{
   fs seg/.style={draw, rectangle, line width=0.5pt},
   fs rx/.style={draw, rectangle, rounded corners=2pt, line width=0.5pt, fill=black!3},
   fs brk/.style={line width=0.45pt},
   fs arr/.style={-latex, line width=0.5pt},
   fs drop/.style={-latex, dashed, line width=0.4pt, draw=black!65},
+  fs dim/.style={latex-latex, line width=0.4pt},
+  fs zoom/.style={dashed, line width=0.4pt, draw=black!65},
   fs top/.style={font=\footnotesize},
   fs main/.style={font=\footnotesize, align=center},
   fs sub/.style={font=\scriptsize, align=center}
@@ -13,7 +15,7 @@
 
 % ---------------- 顶层：通用功能段划分 ----------------
 \draw[fs brk] (0.00,1.25) -- (0.00,1.42) -- (3.80,1.42) -- (3.80,1.25);
-\node[fs top, anchor=south] at (1.90,1.45) {前导段};
+\node[fs top, anchor=south] at (1.90,1.45) {前导同步段};
 
 \draw[fs brk] (4.35,1.25) -- (4.35,1.42) -- (11.74,1.42) -- (11.74,1.25);
 \node[fs top, anchor=south] at (8.045,1.45) {数据段（SFH-MFSK）};
@@ -50,29 +52,46 @@
 \draw[fs seg, fill=black!5] (11.80,0.00) rectangle (13.40,1.10);
 \node[fs main] at (12.60,0.55) {校验字段\\[1pt]{\scriptsize （CRC 检错）}};
 
+% ---------------- 单跳双码元局部放大（展示码元内保护间隔） ----------------
+\draw[fs brk] (4.35,-0.12) -- (4.35,-0.22) -- (11.75,-0.22) -- (11.75,-0.12);
+\draw[fs zoom] (7.55,-0.22) -- (4.35,-0.60);
+\draw[fs zoom] (8.55,-0.22) -- (11.75,-0.60);
+\node[fs sub] at (8.05,-0.40) {单跳码元放大};
+
+\draw[fs seg, fill=white]    (4.35,-1.25)  rectangle (6.82,-0.60);
+\node[fs sub] at (5.585,-0.925) {码元 1（有效发声）};
+\draw[fs seg, fill=black!16] (6.82,-1.25)  rectangle (8.05,-0.60);
+\node[fs sub] at (7.435,-0.925) {保护间隔};
+\draw[fs seg, fill=white]    (8.05,-1.25)  rectangle (10.52,-0.60);
+\node[fs sub] at (9.285,-0.925) {码元 2（有效发声）};
+\draw[fs seg, fill=black!16] (10.52,-1.25) rectangle (11.75,-0.60);
+\node[fs sub] at (11.135,-0.925) {保护间隔};
+
+\draw[fs dim] (4.35,-1.52) -- (8.05,-1.52);
+\node[fs sub, fill=white, inner sep=1.5pt] at (6.20,-1.52) {码元周期 $T_s$};
+
 % ---------------- 连接区：字段与接收处理环节的对应 ----------------
-\draw[fs brk] (4.35,-0.12) -- (4.35,-0.26) -- (11.74,-0.26) -- (11.74,-0.12);
-\draw[fs drop] (1.65,0.00) -- (1.65,-1.00);
-\draw[fs drop] (8.85,-0.26) -- (8.85,-1.00);
-\draw[fs drop] (12.15,0.00) -- (12.15,-1.00);
+\draw[fs drop] (1.65,0.00)  -- (1.65,-1.95);
+\draw[fs drop] (8.85,-1.25) -- (8.85,-1.95);
+\draw[fs drop] (12.15,0.00) -- (12.15,-1.95);
 
 % ---------------- 底层：接收端四步处理顺序 ----------------
-\draw[fs rx] (0.00,-1.85) rectangle (3.30,-1.00);
-\node[fs sub] at (1.65,-1.425) {正负扫频双 LFM\\[-1pt]联合检测与帧定时};
+\draw[fs rx] (0.00,-2.80) rectangle (3.30,-1.95);
+\node[fs sub] at (1.65,-2.375) {正负扫频双 LFM\\[-1pt]联合检测与帧定时};
 
-\draw[fs rx] (3.70,-1.85) rectangle (6.80,-1.00);
-\node[fs sub] at (5.25,-1.425) {固定初态跳频\\[-1pt]序列重构};
+\draw[fs rx] (3.70,-2.80) rectangle (6.80,-1.95);
+\node[fs sub] at (5.25,-2.375) {固定初态跳频\\[-1pt]序列重构};
 
-\draw[fs rx] (7.20,-1.85) rectangle (10.50,-1.00);
-\node[fs sub] at (8.85,-1.425) {MFSK 符号\\[-1pt]非相干解调};
+\draw[fs rx] (7.20,-2.80) rectangle (10.50,-1.95);
+\node[fs sub] at (8.85,-2.375) {MFSK 符号\\[-1pt]非相干解调};
 
-\draw[fs rx] (10.90,-1.85) rectangle (13.40,-1.00);
-\node[fs sub] at (12.15,-1.425) {帧校验\\[-1pt]（CRC）};
+\draw[fs rx] (10.90,-2.80) rectangle (13.40,-1.95);
+\node[fs sub] at (12.15,-2.375) {帧校验\\[-1pt]（CRC）};
 
-\draw[fs arr] (3.30,-1.425) -- (3.70,-1.425);
-\draw[fs arr] (6.80,-1.425) -- (7.20,-1.425);
-\draw[fs arr] (10.50,-1.425) -- (10.90,-1.425);
+\draw[fs arr] (3.30,-2.375) -- (3.70,-2.375);
+\draw[fs arr] (6.80,-2.375) -- (7.20,-2.375);
+\draw[fs arr] (10.50,-2.375) -- (10.90,-2.375);
 
 % ---------------- 底部时序方向 ----------------
-\draw[fs arr] (0.00,-2.30) -- (13.40,-2.30);
-\node[fs sub, fill=white, inner sep=2pt] at (6.70,-2.30) {帧传输时序与接收端处理顺序};
+\draw[fs arr] (0.00,-3.25) -- (13.40,-3.25);
+\node[fs sub, fill=white, inner sep=2pt] at (6.70,-3.25) {帧传输时序与接收端处理顺序};

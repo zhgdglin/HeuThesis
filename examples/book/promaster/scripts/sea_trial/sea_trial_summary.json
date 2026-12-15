@@ -1,0 +1,93 @@
+{
+  "files": {
+    "P10_123246.dat": {
+      "frames": 32,
+      "bits": 2560,
+      "mean_snr_db": 15.2,
+      "psr_min": 72.0,
+      "psr_max": 108.6,
+      "notch_bit_errors": 5,
+      "notch_ber": 0.001953125,
+      "notch_ok_frames": 29,
+      "notch_frame_rate": 0.90625,
+      "fft_bit_errors": 8,
+      "fft_ber": 0.003125,
+      "fft_ok_frames": 27,
+      "fft_frame_rate": 0.84375
+    },
+    "P10_123446.dat": {
+      "frames": 50,
+      "bits": 4000,
+      "mean_snr_db": 14.51,
+      "psr_min": 39.3,
+      "psr_max": 58.7,
+      "notch_bit_errors": 26,
+      "notch_ber": 0.0065,
+      "notch_ok_frames": 36,
+      "notch_frame_rate": 0.72,
+      "fft_bit_errors": 22,
+      "fft_ber": 0.0055,
+      "fft_ok_frames": 38,
+      "fft_frame_rate": 0.76
+    },
+    "P10_123646.dat": {
+      "frames": 44,
+      "bits": 3520,
+      "mean_snr_db": 14.18,
+      "psr_min": 48.0,
+      "psr_max": 69.2,
+      "notch_bit_errors": 21,
+      "notch_ber": 0.005965909090909091,
+      "notch_ok_frames": 32,
+      "notch_frame_rate": 0.7272727272727273,
+      "fft_bit_errors": 20,
+      "fft_ber": 0.005681818181818182,
+      "fft_ok_frames": 32,
+      "fft_frame_rate": 0.7272727272727273
+    }
+  },
+  "total": {
+    "frames": 126,
+    "bits": 10080,
+    "notch_bit_errors": 52,
+    "notch_ber": 0.005158730158730159,
+    "notch_ok_frames": 97,
+    "notch_frame_rate": 0.7698412698412699,
+    "notch_2retx_rate": 0.9878077921350786,
+    "fft_bit_errors": 50,
+    "fft_ber": 0.00496031746031746,
+    "fft_ok_frames": 97,
+    "fft_frame_rate": 0.7698412698412699,
+    "fft_2retx_rate": 0.9878077921350786,
+    "per_band_bits": [
+      3528,
+      1512,
+      2520,
+      2520
+    ],
+    "per_band_err_notch": [
+      1,
+      0,
+      15,
+      36
+    ],
+    "per_band_ber_notch": [
+      0.0002834467120181406,
+      0.0,
+      0.005952380952380952,
+      0.014285714285714285
+    ],
+    "per_band_err_fft": [
+      1,
+      0,
+      9,
+      40
+    ],
+    "per_band_ber_fft": [
+      0.0002834467120181406,
+      0.0,
+      0.0035714285714285713,
+      0.015873015873015872
+    ]
+  }
+}

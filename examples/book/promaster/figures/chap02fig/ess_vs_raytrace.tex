@@ -1,0 +1,87 @@
+% 等效声速近似与显式分层声线积分原理对比（由 body/chap02.tex 以 \input 引入，单位 cm）
+\tikzset{
+  cmp axis/.style={->, line width=0.5pt},
+  cmp iface/.style={gray!60, dashed, line width=0.45pt},
+  cmp ray/.style={line width=0.85pt},
+  cmp approx/.style={line width=0.65pt},
+  cmp true/.style={gray!65, dotted, line width=0.75pt},
+  cmp guide/.style={gray!65, line width=0.4pt},
+  cmp dim/.style={<->, line width=0.45pt},
+  cmp tag/.style={font=\footnotesize},
+  cmp sub/.style={font=\scriptsize, align=center}
+}
+
+% ==================== (a) 等效声速近似 ====================
+% 左侧等效声速剖面缩略图
+\draw[cmp axis] (0.00,-0.25) -- (1.45,-0.25) node[above right, font=\scriptsize] {$c$};
+\draw[cmp axis] (0.00,-0.25) -- (0.00,-3.75) node[below, font=\scriptsize] {$z$};
+\draw[cmp iface] (0.00,-3.45) -- (6.05,-3.45);
+\node[cmp sub, anchor=east] at (-0.05,-0.25) {$z_a$};
+\node[cmp sub, anchor=east] at (-0.05,-3.45) {$z_b$};
+
+% 实际弯曲剖面（灰虚线）与等效常声速（实线）
+\draw[cmp iface, gray!75, line width=0.6pt]
+  (1.20,-0.25) .. controls (1.05,-1.25) and (0.45,-2.15) .. (0.40,-3.45);
+\draw[cmp ray] (0.78,-0.25) -- (0.78,-3.45);
+\node[cmp sub, anchor=north] at (0.78,-3.52) {$c_{\mathrm{eff}}$};
+
+% 右侧几何传播对比
+\draw[cmp axis] (2.05,-0.25) -- (6.15,-0.25) node[above right, font=\scriptsize] {$H$};
+\draw[cmp axis] (2.05,-0.25) -- (2.05,-3.75) node[below, font=\scriptsize] {$z$};
+\draw[fill=gray!35, line width=0.5pt] (1.92,-0.33) rectangle (2.18,-0.17);
+
+% 真实折射声线（点线）与真实目标
+\draw[cmp true] (2.05,-0.25) .. controls (2.95,-1.05) and (3.65,-2.25) .. (4.70,-3.45);
+\fill[black] (4.70,-3.45) circle (0.075);
+\node[cmp sub, anchor=north] at (4.55,-3.82) {真实目标};
+
+% 直线折算声线（实线）与近似位置
+\draw[cmp approx] (2.05,-0.25) -- (5.55,-3.45);
+\draw[fill=white, line width=0.65pt] (5.55,-3.45) circle (0.085);
+\node[cmp sub, anchor=north] at (5.72,-3.82) {近似位置};
+
+% 水平偏差标注
+\draw[cmp dim] (4.70,-3.62) -- (5.55,-3.62);
+\node[cmp sub, anchor=south] at (5.125,-3.60) {$\Delta H$};
+
+\node[cmp sub, anchor=east] at (3.25,-2.15) {实际折射声线};
+\node[cmp sub, anchor=west] at (3.85,-1.15) {直线折算\\[-1pt]$\hat{R}_{\mathrm{eff}}=c_{\mathrm{eff}}\hat{\tau}_{\mathrm{prop}}$};
+
+\node[cmp tag, anchor=north] at (3.10,-4.35) {(a) 等效声速近似};
+
+% ==================== (b) 显式分层声线积分 ====================
+% 左侧分段线性声速剖面
+\draw[cmp axis] (7.40,-0.25) -- (8.85,-0.25) node[above right, font=\scriptsize] {$c$};
+\draw[cmp axis] (7.40,-0.25) -- (7.40,-3.75) node[below, font=\scriptsize] {$z$};
+\foreach \level in {-1.05,-1.85,-2.65,-3.45} {
+  \draw[cmp iface] (7.40,\level) -- (13.65,\level);
+}
+\draw[cmp ray] (8.65,-0.25) -- (8.45,-1.05) -- (8.05,-1.85) -- (7.80,-2.65) -- (7.75,-3.45);
+\foreach \px/\py in {8.65/-0.25, 8.45/-1.05, 8.05/-1.85, 7.80/-2.65, 7.75/-3.45} {
+  \fill[black] (\px,\py) circle (0.045);
+}
+\node[cmp sub, anchor=north] at (8.10,-3.52) {$c(z)$};
+
+% 右侧逐层折射追踪
+\draw[cmp axis] (9.45,-0.25) -- (13.75,-0.25) node[above right, font=\scriptsize] {$H$};
+\draw[cmp axis] (9.45,-0.25) -- (9.45,-3.75) node[below, font=\scriptsize] {$z$};
+\draw[fill=gray!35, line width=0.5pt] (9.32,-0.33) rectangle (9.58,-0.17);
+
+\draw[cmp guide] (9.45,-0.25) ++(-35:0.55) arc[start angle=-35, end angle=0, radius=0.55];
+\node[cmp sub] at (10.18,-0.46) {$\theta_0$};
+
+\draw[cmp ray] (9.45,-0.25) -- (10.65,-1.05) -- (11.52,-1.85) -- (12.18,-2.65) -- (12.68,-3.45);
+\fill[black] (12.68,-3.45) circle (0.075);
+\node[cmp sub, anchor=north] at (12.68,-3.55) {反演位置 $H(\theta_0^*)$};
+
+% 层厚与逐层微元标注
+\draw[cmp dim] (13.30,-1.85) -- (13.30,-2.65);
+\node[cmp sub, anchor=west] at (13.35,-2.25) {$\Delta z_i$};
+
+\node[cmp sub, anchor=west] at (11.85,-0.70) {$(\Delta T_i,\Delta H_i)$};
+\draw[cmp guide, ->] (11.85,-0.80) -- (11.15,-1.40);
+
+\node[cmp sub, anchor=west, align=left] at (9.55,-2.55)
+  {逐层累加\\[-1pt]$T(\theta_0)=\sum\Delta T_i$\\[-1pt]$H(\theta_0)=\sum\Delta H_i$};
+
+\node[cmp tag, anchor=north] at (10.60,-4.35) {(b) 显式分层声线积分};
