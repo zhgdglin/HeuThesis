@@ -5,7 +5,7 @@
 \chapter{SFH-MFSK水声通信算法与仿真}[SFH-MFSK Underwater Acoustic Communication Algorithm and Simulation]
 \label{chap03}
 
-深水声学释放器的遥控链路同时受窄通带、多径扩展、多普勒时缩、局部窄带干扰与嵌入式低功耗约束。针对上述信道与硬件边界，本章围绕慢跳频多进制频移键控（Slow Frequency-Hopping M-ary Frequency-Shift Keying, SFH-MFSK）开展水声遥控通信算法设计与仿真研究。本章建立 SFH-MFSK 系统的物理与数学模型，明确窄带频点间隔与慢跳频时序组织；采用 $m$ 序列、非连续型 Lempel--Greenberger（L-G）抽头模型及改进随机平移替代法构造宽间隔跳频图案；结合前文确立的共用帧结构，设计基于正负扫频双 LFM 前导联合定时的帧同步方法，以及兼顾数字解跳与符号判决的并行自适应陷波（Notch）滤波器非相干解调器；并通过四级递进信道仿真与消融对照，定量评估各模块的误码性能、同步捕获能力与抗干扰收益，为第 5 章嵌入式实现提供参数依据。
+深水声学释放器的遥控链路同时受窄通带、多径扩展、多普勒时缩、局部窄带干扰与嵌入式低功耗约束。针对上述信道与硬件边界，本章围绕慢跳频多进制频移键控（Slow Frequency-Hopping M-ary Frequency-Shift Keying, SFH-MFSK）开展水声遥控通信算法设计与仿真研究。本章建立 SFH-MFSK 系统的物理与数学模型，明确窄带频点间隔与慢跳频时序组织；采用 $m$ 序列、非连续型 Lempel--Greenberger（L-G）抽头模型及改进随机平移替代法构造宽间隔跳频图案；结合前文确立的共用帧结构，设计基于正负扫频双 LFM 前导联合定时的帧同步方法，以及兼顾数字解跳与符号判决的并行自适应陷波（Notch）滤波器非相干解调器；并通过四级递进信道仿真与消融对照，定量评估各模块的误码性能、同步捕获能力与抗干扰收益，为嵌入式实现提供理论依据。
 
 \section{SFH-MFSK通信系统模型}[SFH-MFSK Communication System Model]
 
@@ -167,7 +167,7 @@
 \section{跳频序列设计}[Frequency-Hopping Sequence Design]
 \label{sec:chap03_sequence}
 
-承接前节的慢跳频组织方式（$T_h=2T_s$、$n_s=2$），本节针对窄通带约束开展宽间隔跳频序列设计与频点映射\cite{FengJianLiYiLeiGaiJinDeSuiJiPingYiTiDaiFaGouZaoDeKuanJianGeTiaoPinXuLie2013}，所构造的跳频图案直接用于本章后续仿真及第 5 章嵌入式实现。
+承接前节的慢跳频组织方式（$T_h=2T_s$、$n_s=2$），本节针对窄通带约束开展宽间隔跳频序列设计与频点映射\cite{FengJianLiYiLeiGaiJinDeSuiJiPingYiTiDaiFaGouZaoDeKuanJianGeTiaoPinXuLie2013}，所构造的跳频图案直接用于本章后续仿真及嵌入式平台实现。
 
 \subsection{跳频序列的设计目标与评价指标}
 
@@ -234,14 +234,14 @@
 \subsection{信号检测与同步}
 \label{sec:chap03_detection}
 
-接收端同步的核心任务是确定帧起点相对本地时基的偏差 $\Delta\tau$（即帧起点估计 $\hat\tau$）。由于收发双方共用固定初态的伪随机跳频序列，首跳频点索引已唯一确定，无需额外估计序列位置。本系统采用 10 字节短帧（帧长约 $1.464\,\mathrm{s}$），甲板单元与水下机配置同规格晶振，且水下机坐底静止、水面船低速悬停，帧内晶振漂移可忽略，多普勒时缩累积偏移也远小于符号保护间隔。因此同步捕获后可直接采用开环网格保持，帧内无需闭环跟踪或额外的时缩补偿。由式~\eqref{eq:chap03_symbol_mapping}，第 $l$ 跳内的 MFSK 子频点为
+接收端同步的核心任务是估计帧起点相对本地时基的偏差 $\Delta\tau$（即帧起点估计 $\hat\tau$）。由于收发双方共用固定初态的伪随机跳频序列并约定从首跳（$l=0$）起跳，且慢跳频下跳边界严格对齐符号边界，一旦锁定帧起点 $\hat\tau$，后续各跳与跳内符号边界即可按时隙网格直接外推，无需再估计序列起始相位或逐跳重捕。同时，本系统采用 $10$ 字节短帧（帧长约 $1.464\,\mathrm{s}$），甲板单元与水下机配置同规格晶振，在水下机坐底静止、水面船低速悬停的工况下，帧内晶振漂移可忽略，多普勒时缩累积偏移也远小于符号保护间隔，因而帧内无需闭环跟踪或额外的时缩补偿。
+
+由式~\eqref{eq:chap03_symbol_mapping}，第 $l$ 跳内各候选 MFSK 子频点为
 \begin{equation}
  f_i(l)=f_h(l)+i\Delta f,\qquad i=0,1,\ldots,M-1
 \label{eq:chap03_branch_freq}
 \end{equation}
-即后续并行 Notch 支路的参考频率须随 $f_h(l)$ 逐跳重配，同一跳内的 $n_s$ 个符号共用同一组子频点，只在跳边界处整体搬移一次。图~\ref{fig:chap03_four_channel_notch} 以 $f_h=9\,\mathrm{kHz}$ 这一跳为例（$M=4$、$\Delta f=250\,\mathrm{Hz}$）标注了四条支路的参考频率，即 $9.00$、$9.25$、$9.50$ 和 $9.75\,\mathrm{kHz}$。其中，准确的帧起点定时是后续非相干解调得以进行的先决条件；若定时失准，各支路便无法配置到当前跳的正确频点，符号判决也无从谈起。
-
-在慢跳频组织方式下，跳边界严格对齐于符号边界。因收发双方共用固定初态的伪随机跳频序列并约定均从首跳（$l=0$）起跳，只要准确捕获帧起点，后续各跳边界即可由时隙网格直接外推得到，跳内 $n_s$ 个符号边界再由 $T_s$ 细分确定，无需再额外插入跳频同步字段或逐跳重捕。据此，本文采用正负扫频双 LFM 前导联合定时、帧内按时隙网格外推的同步流程，整体处理如图~\ref{fig:chap03_sync_flow} 所示。
+接收端并行 Notch 解调器的四条支路须在每个跳边界处按式~\eqref{eq:chap03_branch_freq} 整体重配参考频率，同一跳内的 $n_s$ 个符号共用该组子频点。一旦帧起点定时失准，各支路参考频率便无法与当前跳对齐。据此，本文采用正负扫频双 LFM 前导联合定时、帧内按时隙网格外推的同步流程，整体处理如图~\ref{fig:chap03_sync_flow} 所示。
 
 \begin{figure}[htbp]
  \centering
@@ -286,12 +286,12 @@
  \rho_{\pm}(\tau)=\frac{|\Lambda_{\pm}(\tau)|^2}{\sigma_n^2\sum_{n=0}^{N_p-1}|p_{\pm}(n)|^2}
 \label{eq:chap03_norm_corr}
 \end{equation}
-从而使检测门限仅由虚警概率指标确定而对输入信号幅度保持不变性，避免前端可变增益分档改变不同档位下的等效虚警率。考虑到前后段起始间隔固定为 $D_{\mathrm{pre}}=T_p+T_{gp}$，构造周期对齐联合检测统计量 $\rho_{\mathrm{joint}}(\tau)=\rho_+(\tau)+\rho_-(\tau+D_{\mathrm{pre}})$，并沿用与第 4 章测距一致的首达径判据锁定粗帧起点：
+从而使检测门限仅由虚警概率指标确定而对输入信号幅度保持不变性，避免前端可变增益分档改变不同档位下的等效虚警率。考虑到前后段起始间隔固定为 $D_{\mathrm{pre}}=T_p+T_{gp}$，构造周期对齐联合检测统计量 $\rho_{\mathrm{joint}}(\tau)=\rho_+(\tau)+\rho_-(\tau+D_{\mathrm{pre}})$，并沿用与往返测距一致的首达径判据锁定粗帧起点：
 \begin{equation}
  \hat\tau_c=\min\left\{\tau:\rho_{\mathrm{joint}}(\tau)>\gamma_{\Lambda,2},\ \rho_{\mathrm{joint}}(\tau)\ge\rho_{\mathrm{joint}}(\tau'),\ \forall\,\tau'\in(\tau-T_g,\tau)\right\}
 \label{eq:chap03_first_arrival}
 \end{equation}
-即在超过联合门限 $\gamma_{\Lambda,2}$ 的相关峰中选取最早到达者，且要求其前方 $T_g$ 区间内不存在更强峰。随后在 $\hat\tau_c\pm T_g$ 局部窗口内分别提取 $\rho_+(\tau)$ 与 $\rho_-(\tau+D_{\mathrm{pre}})$ 各自的首达峰位 $\hat\tau_+$ 与 $\hat\tau_-$，并以中点 $\hat\tau=\frac{1}{2}\left[\hat\tau_++(\hat\tau_--D_{\mathrm{pre}})\right]$ 作为最终帧起点估计。该估计在抵消一阶多普勒斜率耦合偏差的同时，可将 $\hat\tau_+$ 直接用作第 4 章往返测距的到达时间戳 $t_2$，实现通信帧同步与测距首达径提取的前端复用。
+即在超过联合门限 $\gamma_{\Lambda,2}$ 的相关峰中选取最早到达者，且要求其前方 $T_g$ 区间内不存在更强峰。随后在 $\hat\tau_c\pm T_g$ 局部窗口内分别提取 $\rho_+(\tau)$ 与 $\rho_-(\tau+D_{\mathrm{pre}})$ 各自的首达峰位 $\hat\tau_+$ 与 $\hat\tau_-$，并以中点 $\hat\tau=\frac{1}{2}\left[\hat\tau_++(\hat\tau_--D_{\mathrm{pre}})\right]$ 作为最终帧起点估计。该估计在抵消一阶多普勒斜率耦合偏差的同时，可将 $\hat\tau_+$ 直接用作往返测距的到达时间戳 $t_2$，实现通信帧同步与测距首达径提取的前端复用。
 
 确定帧起点 $\hat\tau$ 后，系统依托前文构造的固定初态宽间隔伪随机跳频序列直接启动数据段解码，跳过了以往跳频系统所需的二维滑动搜索（复杂度 $O(N_f L_{\mathrm{seq}})$\cite{WangDingTiaoPinTongXinXiTongZhongTongBuJiShuDeYanJiuYuFangZhenFenXi2014,SunHuiXianShuangTongDaoTiaoPinTongXinXiTongTongBuBuHuoFangFa2019}）以及同步字段核验环节。同步转入帧内开环网格保持阶段，数据段第 $l$ 跳（$l=0,1,\ldots,N_d/n_s-1$）的起始时刻由网格直接递推：
 \begin{equation}
@@ -303,7 +303,7 @@
  |\Delta\hat\tau|+|\eta-1|\,T_{\mathrm{frame}}\le\frac{T_g}{2}
 \label{eq:chap03_hold_condition}
 \end{equation}
-其中 $\Delta\hat\tau$ 为初始定时残差，$\eta=1+v/c$ 为第 2 章定义的多普勒时缩因子（单帧 $10$ 字节、取消跳频同步字段后帧长缩短为 $T_{\mathrm{frame}}=1.464\,\mathrm{s}$，同规格晶振引起的帧内漂移可忽略，因而仅计及相对运动引入的时缩因子 $|\eta-1|=|v|/c$）。代入本文典型工况参数（$T_{\mathrm{frame}}=1.464\,\mathrm{s}$、低速悬停或漂移对应的径向速度 $v\approx 0.3\,\mathrm{m/s}$ 即 $|\eta-1|\approx 2\times10^{-4}$），整帧累积定时偏移仅为 $|\eta-1|\,T_{\mathrm{frame}}\approx 0.29\,\mathrm{ms}$，低于定时保护间隔半宽 $T_g/2=0.5\,\mathrm{ms}$，且远小于数据符号 $10\,\mathrm{ms}$ 的保护间隔。式~\eqref{eq:chap03_hold_condition} 在给定参数下自然成立，表明短帧准静态工况无需额外补偿多普勒时缩即可直接保持帧内开环网格；若后续面向长帧传输或高动态平台应用超出该界限，可通过拆分为多组短帧或帧内增设补充 LFM 脉冲重新定标网格起点。
+其中 $\Delta\hat\tau$ 为初始定时残差，$\eta=1+v/c$ 为前文定义的多普勒时缩因子（单帧 $10$ 字节、取消跳频同步字段后帧长缩短为 $T_{\mathrm{frame}}=1.464\,\mathrm{s}$，同规格晶振引起的帧内漂移可忽略，因而仅计及相对运动引入的时缩因子 $|\eta-1|=|v|/c$）。代入本文典型工况参数（$T_{\mathrm{frame}}=1.464\,\mathrm{s}$、低速悬停或漂移对应的径向速度 $v\approx 0.3\,\mathrm{m/s}$ 即 $|\eta-1|\approx 2\times10^{-4}$），整帧累积定时偏移仅为 $|\eta-1|\,T_{\mathrm{frame}}\approx 0.29\,\mathrm{ms}$，低于定时保护间隔半宽 $T_g/2=0.5\,\mathrm{ms}$，且远小于数据符号 $10\,\mathrm{ms}$ 的保护间隔。式~\eqref{eq:chap03_hold_condition} 在给定参数下自然成立，表明短帧准静态工况无需额外补偿多普勒时缩即可直接保持帧内开环网格；若后续面向长帧传输或高动态平台应用超出该界限，可通过拆分为多组短帧或帧内增设补充 LFM 脉冲重新定标网格起点。
 
 同步模块最终向上层输出同步状态二元组 $(\hat\tau,\text{标志位})$，其中标志位用于区分同步成功与未过门限两类状态，并结合数据段末尾的设备地址核对与 CRC 校验阻断极小概率误触发帧的执行。
 
@@ -445,7 +445,7 @@ i^{*}, & \max_i\bar H_i>\gamma_H,\\
 
 图~\ref{fig:chap03_frame_waveform}(a) 给出了无噪基准下整帧的时频分布。前导段呈现先上扫频、后下扫频两条斜率相反的线性调频扫描轨迹；紧接其后的数据段分布在 $\{9,10,11,12\}\,\mathrm{kHz}$ 四个跳频基准频段（白色点线所示）及其 $M=4$ 个子频点上，各符号依据携带比特经 Gray 映射偏移 $m_k\Delta f$。图~\ref{fig:chap03_frame_waveform}(b) 展示了 $T_p=128\,\mathrm{ms}$、$9\to 13\,\mathrm{kHz}$ 上扫频与 $13\to 9\,\mathrm{kHz}$ 下扫频双 LFM 前导的瞬时频率轨迹，二者以 $T_{gp}=4\,\mathrm{ms}$ 间隔隔离；图~\ref{fig:chap03_frame_waveform}(c) 局部放大了数据段前 $4$ 跳，体现每 $60\,\mathrm{ms}$ 一跳内含两个 $30\,\mathrm{ms}$ 符号、相邻跳间隔受宽间隔序列保护的慢跳频时频格局。
 
-上述发射波形 $s(t)$ 依次经过 S1--S4 四级递进信道与干扰场景生成接收信号 $r(t)$，每一级仅在前一级基础上叠加单一物理效应，以确保性能退化归因明确。S1 为理想加性高斯白噪声信道，用于与第 2 章式~\eqref{eq:mfsk_ser} 的非相干 MFSK 理论曲线交叉校准。S2 在 S1 基础上引入三径反射信道，其最大时延扩展 $\tau_{\max}=3.5\,\mathrm{ms}$ 对应的相干带宽 $B_c\approx 286\,\mathrm{Hz}$（式~\eqref{eq:coherence_bw}），与子频点间隔同量级，用以检验强频率选择性衰落与多峰条件下首达径判决的稳健性。S3 在 S2 基础上叠加由径向相对运动引起的时间伸缩（$\eta=1+v/c$），重点检验在不采用额外时缩补偿的开环网格保持条件下，多普勒引起的微弱频移与帧内累积定时偏移对解调性能的实际影响。S4 在 S3 基础上进一步施加占据 $11\,\mathrm{kHz}$ 处 $1\,\mathrm{kHz}$ 宽的固定窄带干扰，按干信比（Jam-to-Signal Ratio, JSR）$\mathrm{JSR}=10\lg(P_J/P_s)$ 扫参，以评估跳频图案的频率分集抗干扰增益。所有场景均以每符号能量与噪声功率谱密度之比 $E_s/N_0$（dB）作为统一信噪比指标。
+上述发射波形 $s(t)$ 依次经过 S1--S4 四级递进信道与干扰场景生成接收信号 $r(t)$，每一级仅在前一级基础上叠加单一物理效应，以确保性能退化归因明确。S1 为理想加性高斯白噪声信道，用于与式~\eqref{eq:mfsk_ser} 的非相干 MFSK 理论曲线交叉校准。S2 在 S1 基础上引入三径反射信道，其最大时延扩展 $\tau_{\max}=3.5\,\mathrm{ms}$ 对应的相干带宽 $B_c\approx 286\,\mathrm{Hz}$（式~\eqref{eq:coherence_bw}），与子频点间隔同量级，用以检验强频率选择性衰落与多峰条件下首达径判决的稳健性。S3 在 S2 基础上叠加由径向相对运动引起的时间伸缩（$\eta=1+v/c$），重点检验在不采用额外时缩补偿的开环网格保持条件下，多普勒引起的微弱频移与帧内累积定时偏移对解调性能的实际影响。S4 在 S3 基础上进一步施加占据 $11\,\mathrm{kHz}$ 处 $1\,\mathrm{kHz}$ 宽的固定窄带干扰，按干信比（Jam-to-Signal Ratio, JSR）$\mathrm{JSR}=10\lg(P_J/P_s)$ 扫参，以评估跳频图案的频率分集抗干扰增益。所有场景均以每符号能量与噪声功率谱密度之比 $E_s/N_0$（dB）作为统一信噪比指标。
 
 为进一步定量剥离各核心模块对整帧性能的独立贡献，本文设置表~\ref{tab:chap03_sim_baseline} 所列的四组消融对照基线，每组仅替换单个环节、其余配置保持一致。B0 与本文方案的差异刻画实际同步定时偏差带来的信噪比代价；B1 反映并行 Notch 滤波器相对整段 FFT 频谱分析的效率与精度折中；B2 检验正负扫频双 LFM 联合检测相对单段上扫频前导的捕获稳定性增益；B3 给出丧失跳频频率分集时的性能下界。各组对照以同一指标作差并结合置信半径判别其统计显著性。
 
@@ -465,7 +465,7 @@ i^{*}, & \max_i\bar H_i>\gamma_H,\\
  \end{tabularx}
 \end{table}
 
-定量评估指标涵盖误码率 $P_b$、同步成功率 $P_{\mathrm{syn}}$、完整帧成功率 $P_{\mathrm{frame}}$、抗干扰能力与嵌入式处理实时率 $\eta_{\mathrm{rt}}$。其中，误码率按已同步帧的判决错误比特数与总传输比特数之比统计，理论对照曲线由第 2 章式~\eqref{eq:mfsk_ser} 的误符号率经 Gray 映射折算得到：
+定量评估指标涵盖误码率 $P_b$、同步成功率 $P_{\mathrm{syn}}$、完整帧成功率 $P_{\mathrm{frame}}$、抗干扰能力与嵌入式处理实时率 $\eta_{\mathrm{rt}}$。其中，误码率按已同步帧的判决错误比特数与总传输比特数之比统计，理论对照曲线由式~\eqref{eq:mfsk_ser} 的误符号率经 Gray 映射折算得到：
 \begin{equation}
  P_b\approx\frac{M}{2(M-1)}P_s,\qquad M\ge 2
 \label{eq:chap03_ber_ser}
@@ -497,7 +497,7 @@ i^{*}, & \max_i\bar H_i>\gamma_H,\\
  N\ge\frac{z_{1-\alpha/2}^{2}\hat P(1-\hat P)}{\delta^{2}}
 \label{eq:chap03_confidence}
 \end{equation}
-其中 $z_{1-\alpha/2}$ 为标准正态分布分位数（帧级指标取 $N=N_{\mathrm{fr}}$，比特级指标取判决比特总数 $N=N_{\mathrm{bit}}$）。按 $\alpha=0.05$ 与 $\pm10\%$ 相对精度折算，在 $\hat P=10^{-3}$ 处需约 $4\times10^{5}$ 个独立比特样本；当误码率继续降至 $10^{-4}$ 量级以下时，有限样本量下错误事件极少，图中相应位置按零或统计下界处理。本章仿真统一采用表~\ref{tab:chap03_sim_params} 所列配置，其关键物理参数与第 5 章嵌入式固件配置保持完全一致。
+其中 $z_{1-\alpha/2}$ 为标准正态分布分位数（帧级指标取 $N=N_{\mathrm{fr}}$，比特级指标取判决比特总数 $N=N_{\mathrm{bit}}$）。按 $\alpha=0.05$ 与 $\pm10\%$ 相对精度折算，在 $\hat P=10^{-3}$ 处需约 $4\times10^{5}$ 个独立比特样本；当误码率继续降至 $10^{-4}$ 量级以下时，有限样本量下错误事件极少，图中相应位置按零或统计下界处理。本章仿真统一采用表~\ref{tab:chap03_sim_params} 所列配置，其关键物理参数与嵌入式固件配置保持完全一致。
 
 \begin{table}[htbp]
  \caption{通信仿真参数}
@@ -509,7 +509,7 @@ i^{*}, & \max_i\bar H_i>\gamma_H,\\
  参数 & 符号 & 取值 & 说明\\
  \midrule[1pt]
  \multicolumn{4}{@{}l}{\textbf{（1）传输与调制}}\\
- 可用频带 & $B$ & $9$--$13\,\mathrm{kHz}$ & 第 2 章系统设计基线接收通带\\
+ 可用频带 & $B$ & $9$--$13\,\mathrm{kHz}$ & 系统设计基线接收通带\\
  采样率 & $f_s$ & $62.5\,\mathrm{kHz}$ & 覆盖通带并留过渡带\\
  MFSK进制数 & $M$ & $4$ & 每符号2 bit，Gray映射\\
  MFSK子频点间隔 & $\Delta f$ & $250\,\mathrm{Hz}$ & 取$5/T_{\mathrm{on}}$，满足四路正交并留频偏裕量\\
@@ -535,7 +535,7 @@ i^{*}, & \max_i\bar H_i>\gamma_H,\\
  置信半径 & $\delta$ & 按式~\eqref{eq:chap03_confidence} 评估 & 随 $\hat P$ 逐点给出\\
  随机种子 & — & 固定 & 保证结果可复现\\
  \midrule[0.5pt]
- \multicolumn{4}{@{}l}{注：可用频带源自第 2 章系统设计基线，其余传输、信道与统计控制参数均为本文设定的仿真模型参数。}\\
+ \multicolumn{4}{@{}l}{注：可用频带源自系统设计基线，其余传输、信道与统计控制参数均为本文设定的仿真模型参数。}\\
  \bottomrule[1.5pt]
  \end{tabularx}
 \end{table}
@@ -546,7 +546,7 @@ i^{*}, & \max_i\bar H_i>\gamma_H,\\
 
 \subsection{加性噪声下的解调链路校验}[Demodulation verification in scenario S1]
 
-图~\ref{fig:chap03_calibration}(a) 对比了加性高斯白噪声信道（S1）下并行 Notch 滤波器解调、理想同步对照组、全窗 FFT 取峰（B1）以及第 2 章式~\eqref{eq:mfsk_ser} 非相干 4-MFSK 理论基准曲线。全窗 FFT 解调曲线在 $E_s/N_0=8/10/12\,\mathrm{dB}$ 处的误比特率依次为 $2.85\times10^{-2}$、$5.38\times10^{-3}$ 与 $5.00\times10^{-4}$，至 $14\,\mathrm{dB}$ 降为零，与式~\eqref{eq:chap03_ber_ser} 折算的理论曲线（$8/12\,\mathrm{dB}$ 处分别为 $3.42\times10^{-2}$ 与 $3.46\times10^{-4}$）几乎完全重合，确认了仿真信道与能量标定基准的准确性；并行 Notch 链路在 $E_s/N_0=8/12/14\,\mathrm{dB}$ 处的误比特率依次为 $1.45\times10^{-1}$、$1.34\times10^{-2}$ 与 $1.63\times10^{-3}$，至 $16\,\mathrm{dB}$ 降为零（对应 $P_{\mathrm{frame}}=1.00$），相对理论下界总体右移约 $3.3\,\mathrm{dB}$。
+图~\ref{fig:chap03_calibration}(a) 对比了加性高斯白噪声信道（S1）下并行 Notch 滤波器解调、理想同步对照组、全窗 FFT 取峰（B1）以及式~\eqref{eq:mfsk_ser} 非相干 4-MFSK 理论基准曲线。全窗 FFT 解调曲线在 $E_s/N_0=8/10/12\,\mathrm{dB}$ 处的误比特率依次为 $2.85\times10^{-2}$、$5.38\times10^{-3}$ 与 $5.00\times10^{-4}$，至 $14\,\mathrm{dB}$ 降为零，与式~\eqref{eq:chap03_ber_ser} 折算的理论曲线（$8/12\,\mathrm{dB}$ 处分别为 $3.42\times10^{-2}$ 与 $3.46\times10^{-4}$）几乎完全重合，确认了仿真信道与能量标定基准的准确性；并行 Notch 链路在 $E_s/N_0=8/12/14\,\mathrm{dB}$ 处的误比特率依次为 $1.45\times10^{-1}$、$1.34\times10^{-2}$ 与 $1.63\times10^{-3}$，至 $16\,\mathrm{dB}$ 降为零（对应 $P_{\mathrm{frame}}=1.00$），相对理论下界总体右移约 $3.3\,\mathrm{dB}$。
 
 上述约 $3.3\,\mathrm{dB}$ 信噪比代价来自两方面。依据式~\eqref{eq:chap03_notch_envelope}，符号判决跳过发声段前 $50\%$ 权值收敛暂态而仅对后半段稳态样本求均值，使有效观测能量减半（带来 $3.0\,\mathrm{dB}$ 能量折损），并叠加约 $0.3\,\mathrm{dB}$ 的 NLMS 稳态失调噪声。将同步设为理想无误条件后，理想同步对照组在 $8/12/14/16\,\mathrm{dB}$ 处依次为 $1.52\times10^{-1}$、$1.63\times10^{-2}$、$1.63\times10^{-3}$ 与 $0$，与并行 Notch 完整链路高度重合，表明正负扫频双 LFM 在 $6\,\mathrm{dB}$ 以上同步成功率即达 $1.00$，未引入额外的定时损耗。
 
@@ -610,4 +610,4 @@ i^{*}, & \max_i\bar H_i>\gamma_H,\\
 
 \section{本章小结}[Summary]
 
-本章针对深水声学释放器窄通带、多径与局部窄带干扰并存的水声遥控需求，建立了适配窄接收通带与每跳两符号（$T_h=2T_s=60\,\mathrm{ms}$）慢跳频体制的 SFH-MFSK 系统模型，基于 $m$ 序列、非连续 L-G 抽头模型与改进随机平移替代法构造了宽间隔跳频图案，并设计了基于正负扫频双 LFM 前导联合定时的帧同步流程，以及将数字解跳与符号能量提取合二为一的四通道并行自适应 Notch 滤波器非相干解调器。模型与机理分析表明，依托固定初态伪随机跳频序列取消跳频同步字段后，单帧时长缩短至 $1.464\,\mathrm{s}$，正负扫频双模板联合检测可实现前后段无歧义辨识并抵消一阶多普勒时延耦合偏差，而并行自适应 Notch 结构具备增益不变性与 $O(M)$ 流式计算优势。四级递进信道与消融仿真表明，S1 场景下 FFT 对照曲线与理论基准重合，并行 Notch 因跳过前半段收敛暂态与少量稳态失调整体右移约 $3.3\,\mathrm{dB}$ 且与理想同步链路重合；多径扩展引入约 $1.7$--$3.2\,\mathrm{dB}$ 误码代价，短帧开环保持下的多普勒时缩在 $10$--$20\,\mathrm{dB}$ 内未引入明显附加损耗；相比单段上扫频前导，双扫频联合检测在 $6\,\mathrm{dB}$ 与 $8\,\mathrm{dB}$ 下将同步成功率分别由 $0.54$ 和 $0.97$ 提高至 $0.90$ 与 $1.00$；在 $1\,\mathrm{kHz}$ 固定窄带干扰下，4 频点慢跳频将强干扰饱和误比特率由固定载频的 $5.03\times10^{-1}$ 降至 $1.31\times10^{-1}$，且在 $18\,\mathrm{dB}$ 下单次完整帧成功率达 $0.91$（2 次重传累计交付成功率达 $0.992$），为第 5 章嵌入式软硬件实现提供了参数依据与性能基准。
+本章针对深水声学释放器窄通带、多径与局部窄带干扰并存的水声遥控需求，建立了适配窄接收通带与每跳两符号（$T_h=2T_s=60\,\mathrm{ms}$）慢跳频体制的 SFH-MFSK 系统模型，基于 $m$ 序列、非连续 L-G 抽头模型与改进随机平移替代法构造了宽间隔跳频图案，并设计了基于正负扫频双 LFM 前导联合定时的帧同步流程，以及将数字解跳与符号能量提取合二为一的四通道并行自适应 Notch 滤波器非相干解调器。模型与机理分析表明，依托固定初态伪随机跳频序列取消跳频同步字段后，单帧时长缩短至 $1.464\,\mathrm{s}$，正负扫频双模板联合检测可实现前后段无歧义辨识并抵消一阶多普勒时延耦合偏差，而并行自适应 Notch 结构具备增益不变性与 $O(M)$ 流式计算优势。四级递进信道与消融仿真表明，S1 场景下 FFT 对照曲线与理论基准重合，并行 Notch 因跳过前半段收敛暂态与少量稳态失调整体右移约 $3.3\,\mathrm{dB}$ 且与理想同步链路重合；多径扩展引入约 $1.7$--$3.2\,\mathrm{dB}$ 误码代价，短帧开环保持下的多普勒时缩在 $10$--$20\,\mathrm{dB}$ 内未引入明显附加损耗；相比单段上扫频前导，双扫频联合检测在 $6\,\mathrm{dB}$ 与 $8\,\mathrm{dB}$ 下将同步成功率分别由 $0.54$ 和 $0.97$ 提高至 $0.90$ 与 $1.00$；在 $1\,\mathrm{kHz}$ 固定窄带干扰下，4 频点慢跳频将强干扰饱和误比特率由固定载频的 $5.03\times10^{-1}$ 降至 $1.31\times10^{-1}$，且在 $18\,\mathrm{dB}$ 下单次完整帧成功率达 $0.91$（2 次重传累计交付成功率达 $0.992$），为嵌入式软硬件实现提供了参数依据与性能基准。

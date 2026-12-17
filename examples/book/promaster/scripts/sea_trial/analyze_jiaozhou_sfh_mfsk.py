@@ -328,7 +328,7 @@ def main():
     ax1.set_ylabel("归一化幅度")
     ax1.set_ylim(-1.12, 1.12)
     ax1.grid(True, ls=":", lw=0.4, alpha=0.6)
-    ax1.set_title("(a) 实测单帧时域波形（P10_123246 第 1 帧）", fontsize=9)
+    ax1.set_title("(a) 典型实测单帧时域波形", fontsize=9)
 
     f_stft, t_stft, Zxx = signal.stft(rep_frame_wave, fs=FS_RX, window="hann", nperseg=512, noverlap=448)
     f_mask = (f_stft >= 8500) & (f_stft <= 13500)
@@ -362,11 +362,6 @@ def main():
     idx_arr = np.arange(1, tot_frames + 1)
     l1 = ax2.plot(idx_arr, all_psr, "o-", color="#1f4e79", ms=2.2, lw=0.7, label="同步峰中值比 (PSR)")
     ax2.axhline(15.0, color="#7f8c8d", ls="--", lw=0.75, label="检测门限 (PSR=15)")
-    for b in file_boundaries[:-1]:
-        ax2.axvline(b + 0.5, color="#95a5a6", ls=":", lw=0.8)
-    ax2.text(16, 21, "123246", ha="center", fontsize=8, color="#34495e")
-    ax2.text(57, 21, "123446", ha="center", fontsize=8, color="#34495e")
-    ax2.text(104, 21, "123646", ha="center", fontsize=8, color="#34495e")
     ax2.set_xlabel("实测帧序号")
     ax2.set_ylabel("同步峰中值比 (PSR)")
     ax2.set_xlim(0, tot_frames + 1)
@@ -395,9 +390,9 @@ def main():
         ax1.axvline(x0 + 20.0, color="#7f8c8d", ls="--", lw=0.6)
         if s_idx > 0:
             ax1.axvline(x0, color="#34495e", ls="-", lw=0.6)
-        ax1.text(x0 + 10.0, np.max(rep_notch_traj) * 1.03, f"符号{s_idx+1} ($m={rep_notch_syms[s_idx]}$)", ha="center", fontsize=7.5)
+        ax1.text(x0 + 10.0, np.max(rep_notch_traj) * 1.04, f"符号{s_idx+1} ($m={rep_notch_syms[s_idx]}$)", ha="center", fontsize=7.5)
     ax1.set_xlim(0, 120.0)
-    ax1.set_ylim(0, np.max(rep_notch_traj) * 1.32)
+    ax1.set_ylim(0, np.max(rep_notch_traj) * 1.52)
     ax1.set_xlabel("时间（前 4 个符号 / 2 跳）/ ms")
     ax1.set_ylabel("支路包络幅值")
     ax1.grid(True, ls=":", lw=0.4, alpha=0.6)
