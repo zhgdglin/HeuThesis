@@ -10,8 +10,8 @@
   %=========
   % 秘级编号
   %=========
-  statesecrets={公开},          %密级
-  cnumber={待填写},             %编号
+  statesecrets={},          %密级
+  cnumber={},             %编号
   natclassifiedindex={},   %分类号
   intclassifiedindex={}, %UDC编号
   %
@@ -29,9 +29,9 @@
   ccosupervisor={张晓\ 高级工程师}, % 专业学位企业导师/联合导师，不需要可注释掉
   %creviewer={待填写\ 教授},         %论文主审人，硕士学位封面，不需要可注释掉
   % 日期自动使用当前时间，若需指定按如下方式修改：
-  %cdate={超新星纪元}, %封面日期，不指定使用当前日期
-  csubmitdate={2026年06月}, %提交日期
-  coralexdate={2026年06月}, %答辩日期
+  cdate={2027年6月}, %封面日期，不指定使用当前日期
+  csubmitdate={2027年06月}, %提交日期
+  coralexdate={2027年06月}, %答辩日期
   cstudentid={S324527148},      %学号
   cstudenttype={工程硕士},  %专业学位类型
   %（同等学力人员）、（工程硕士）、（工商管理硕士）、
@@ -51,8 +51,8 @@
   ecosupervisor={Senior Eng. Zhang Xiao}, %企业导师名称（英文）
   % 日期自动生成，若需指定按如下方式修改：
   % edate={December, 2017},
-  esubmitdate={June, 2026},  %提交日期（英文）
-  eoralexdate={June, 2026}, %答辩日期（英文）
+  esubmitdate={June, 2027},  %提交日期（英文）
+  eoralexdate={June, 2027}, %答辩日期（英文）
   estudenttype={Master of Engineering}, %专业学位类型（英文）
   %
   % 中英文关键词，用“英文逗号（,）”分割
@@ -67,7 +67,7 @@
 
   在测距算法方面，针对海洋声速分层导致声线弯曲所引起的测距偏差以及水下端算力受限的问题，构建了“水下端轻量同步应答、甲板端声线反演解算”的端侧解耦往返测距架构。采用双参数首达径检测算法抑制强海面反射径引起的误锁偏差；基于 Snell 定律建立含零梯度极限的常梯度分层声线解析正演模型，并采用最大距离缩减准则精简声速剖面；利用传播时间关于初始掠射角的单调性通过二分搜索实现本征声线快速反演，并将目标深度不确定度显式引入误差区间评估。基于中国南海北部深海实测温盐深（Conductivity-Temperature-Depth, CTD）剖面数据的仿真表明，将实测剖面精简至 30 层即可把简化距离偏差控制在 0.10 m 以内；在 0.1 至 2.0 km 水平距离内，全局测距均方根误差由常声速模型的 11.8 m 和等效声速修正的 1.56 m 降至 0.119 m；在 1 微秒时延容差下仅需 20 次正演迭代，逐层运算量较遍历搜索降低约五个数量级；单因素误差归因表明斜距精度主要由声速剖面海域一致性主导，而水平距离同时对目标深度先验不确定度高度敏感。
 
-  在软硬件平台搭建与验证方面，构建了由水面甲板单元、水下机与收发合置换能器组成的声学释放器软硬件样机平台，完成了分级增益带通模拟前端、水下机休眠唤醒电路及以 STM32H750VBT6 为主控单元的硬件设计，并在软件中实现了乒乓缓存流水处理、遥控指令解码校验及测距解算等功能。依托水下机样板完成了基于外置声卡的 $100$ 帧电联调通信测试（通信成功率 $100\%$）及典型工况下的功耗测试，并在胶州湾 $60\,\mathrm{m}$ 水深、$1.5\,\mathrm{km}$ 水平距离海试中验证了 SFH-MFSK 通信链路（126 帧实测双 LFM 同步捕获率 100\%，并行自适应 Notch 解调总误比特率 $5.16\times10^{-3}$，单次完整帧率 77.0\%、2 次重传累计交付率 98.8\%），同时结合水槽与船边下放试验布置，给出了与仿真指标相对应的深水测距与处理延时测试数据记录格式，为深水声学释放器的性能测试与工程应用提供依据。
+  在软硬件平台搭建与验证方面，构建了由水面甲板单元、水下机与收发合置换能器组成的声学释放器软硬件样机平台，完成了分级增益带通模拟前端、水下机休眠唤醒电路及以 STM32H750VBT6 为主控单元的硬件设计，并在软件中实现了乒乓缓存流水处理、遥控指令解码校验及测距解算等功能。依托水下机样板完成了基于外置声卡的 100 帧电联调通信测试（通信成功率 100\%）、室内水槽近场水声通信测试（误比特率约 0.001\%）及典型工况功耗实测。在胶州湾 60 m 水深、1.5 km 水平距离海试中，连续 126 帧实测实现双 LFM 同步捕获率 100\%，并行自适应 Notch 解调总误比特率为 0.52\%，单次完整帧率 77.0\%（2 次重传累计交付率 98.8\%），首达径多径误锁率 0\%，双 LFM 测时残差均方根值 36.1 微秒（等效单程测距重复精度 0.054 m）。水下机内部处理延时 20 次近距离自校均值为 24.60 ms（标准差 0.50 ms），据此开展的往返测距实测中，室内水槽 5 m 测距均方根误差为 0.08 m，胶州湾外场 1500 m 测距均值为 1501.40 m、均方根误差为 2.10 m，验证了软硬件平台与通信测距算法的工程可行性。
 \end{cabstract}
 
 \begin{eabstract}
@@ -77,5 +77,5 @@
 
   For underwater ranging, to address ranging bias caused by ray bending in the stratified ocean sound-speed field and the limited computing resources of the underwater unit, a decoupled round-trip architecture is established in which the underwater unit performs lightweight synchronous response while the deck unit executes ray-tracing inversion. Dual-parameter first-arrival detection is adopted to suppress multipath mislocking from strong surface reflections. Based on Snell's law, an analytical constant-gradient layered ray forward model including zero-gradient limits is formulated, and the sound-speed profile is simplified via a distance-minimization criterion. Exploiting the monotonicity of travel time with respect to initial grazing angle, bisection search achieves fast eigenray inversion while explicitly incorporating target-depth uncertainty into range-interval evaluation. Simulations using measured Conductivity-Temperature-Depth (CTD) profiles from the northern South China Sea show that simplifying the profile to 30 layers keeps the simplification range bias within 0.10 m. Over horizontal ranges from 0.1 to 2.0 km, the global root-mean-square ranging error decreases from 11.8 m with the constant-speed model and 1.56 m with effective-speed correction to 0.119 m. Under a 1 microsecond travel-time tolerance, only 20 forward iterations are required, reducing layer-wise operations by about five orders of magnitude compared with exhaustive search. Single-factor error attribution reveals that slant-range accuracy is dominated by profile consistency across sea areas, whereas horizontal range is also highly sensitive to target-depth uncertainty.
 
-  For platform construction and verification, an acoustic release hardware-software prototype comprising a surface deck unit, an underwater unit, and transceivers is built. The hardware design integrates a staged-gain bandpass analog front end, an underwater-unit wake-up circuit, and a main control unit based on the STM32H750VBT6, while the system software implements ping-pong buffered streaming, remote-command decoding and verification, and underwater ranging computation. Electrical loopback communication tests via an external sound card (100\% frame success rate over 100 frames) and power consumption measurements under typical operating states are conducted on the underwater-unit prototype board, and a 1.5 km sea trial at 60 m water depth in Jiaozhou Bay validates the SFH-MFSK communication link (100\% dual-LFM synchronization capture over 126 frames, a parallel adaptive notch bit error rate of 5.16e-3, a 77.0\% single-frame success rate, and a 98.8\% cumulative delivery rate with two retransmissions). Combined with water-tank and vessel-side deployment setups, structured data-recording templates aligned with the simulation metrics are also organized for subsequent deep-water ranging and processing-delay tests, providing practical references for performance evaluation and deep-sea recovery applications.
+  For platform construction and verification, an acoustic release hardware-software prototype comprising a surface deck unit, an underwater unit, and transceivers is built. The hardware design integrates a staged-gain bandpass analog front end, an underwater-unit wake-up circuit, and a main control unit based on the STM32H750VBT6, while the system software implements ping-pong buffered streaming, remote-command decoding and verification, and underwater ranging computation. Electrical loopback communication tests via an external sound card (100\% frame success rate over 100 frames), indoor water-tank acoustic communication tests (bit error rate around 0.001\%), and power consumption measurements under typical operating states are conducted on the underwater-unit prototype, followed by a 1.5 km sea trial at 60 m water depth in Jiaozhou Bay validating the SFH-MFSK communication link (100\% dual-LFM synchronization capture over 126 frames, a parallel adaptive notch bit error rate of 0.52\%, a 77.0\% single-frame success rate, and a 98.8\% cumulative delivery rate with two retransmissions, 0\% multipath mislocking, and a dual-LFM first-arrival timing RMS of 36.1 microseconds corresponding to 0.054 m equivalent one-way range repeatability). Close-range self-calibration of internal processing delay and round-trip ranging experiments are also completed (mean delay 24.60 ms with 0.50 ms standard deviation over 20 trials; ranging RMSE of 0.08 m at 5 m in an indoor water tank, and mean measured range of 1501.40 m with 2.10 m RMSE at 1500 m in Jiaozhou Bay), verifying the engineering feasibility of the prototype platform and integrated communication-ranging algorithms.
 \end{eabstract}

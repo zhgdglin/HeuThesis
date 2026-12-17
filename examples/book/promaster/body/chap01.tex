@@ -23,7 +23,7 @@
 
 声学释放器通常由水面甲板控制单元、水下机以及机械释放机构三部分组成，其中甲板单元与水下机均配置收发合置换能器、模拟前端与水声信号处理电路；整机选型需统筹考虑额定载荷、耐压深度、待机功耗与通信可靠性\cite{morrisSelectingAcousticRelease2017}。欧美及日本在该领域起步较早，已形成覆盖浅海至全海深的系列化商用产品，代表性厂商包括美国 Benthos（Teledyne Benthos）、EdgeTech，英国 Sonardyne，法国 iXblue（IXSEA）以及日本 NGK 等。以典型浅海及中深海产品为例，Sonardyne 浅海释放器工作频段约 $35$--$50\,\mathrm{kHz}$，工作深度与遥控距离在 $500\,\mathrm{m}$ 量级，释放载荷约 $125\,\mathrm{kg}$ 而整机质量不足 $2\,\mathrm{kg}$；iXblue 公司的 Oceano 系列采用高强度不锈钢承压结构与模块化释放组件，依托低频频移键控（Frequency-Shift Keying, FSK）遥控信号适应多样化锚系配置\cite{YiQinFengShengXueShiFangQiYingJianSheJiYuCeJuJiShuYanJiu2024}；Benthos 公司的 R500、867-A 等型号工作于 $7$--$15\,\mathrm{kHz}$ 低频段，其中 R500 额定工作深度 $500\,\mathrm{m}$、遥控距离约 $2\,\mathrm{km}$，867-A 在 $300\,\mathrm{m}$ 深度下可将遥控距离拓展至 $5$--$10\,\mathrm{km}$，衍生型号 SR-50 则进一步集成了水声通信 Modem 以支持设备状态与观测数据回传\cite{LiuYaNanJiYuFHFSKDeShengXueShiFangQiSheJiYuKaiFa2021,YiQinFengShengXueShiFangQiYingJianSheJiYuCeJuJiShuYanJiu2024}。面向被动声学监测的 TOSSIT 锚系探索了轻量化、低成本的新型释放方案，表明成本控制与结构简化亦成为重要趋势\cite{zitterbartTOSSITLowCost2022}。
 
-图~\ref{fig:chap01_release_products} 展示了若干典型商用声学释放器的实物形态与锚系布放方式，其中图~\ref{fig:chap01_release_products}(a)--(c) 分别呈现安装在浮力框架上的 EdgeTech 8242XS 应答释放器、圆柱形耐压壳体端帽与标牌局部及其经锁链连接重力锚并由船侧下放的作业状态，图~\ref{fig:chap01_release_products}(d) 则展示了采用不锈钢圆柱壳体与下端释放机构的 iXblue（IXSEA）Oceano 5000 释放器。面向深水锚系回收的声学释放器普遍采用圆柱形耐压壳体，一端封装换能器与端帽，另一端集成释放钩或机械解锁机构；实际布放时，释放器串联于锚系浮力体与重力锚之间，接收解脱指令后断开与沉块的连接，带动水下仪器上浮回收。以美国国家科学基金会海洋观测计划（Ocean Observatories Initiative, OOI）采用的 EdgeTech 8242XS 为例，该型设备耐压深度达 $6000\,\mathrm{m}$、额定释放载荷 $5500\,\mathrm{kg}$，遥控指令频段约 $9.3$--$10.7\,\mathrm{kHz}$，壳体长约 $94.6\,\mathrm{cm}$、自重 $36\,\mathrm{kg}$，体现了深水大载荷释放器在承压壳体尺度与低频声学链路上的典型工程特征\cite{edgeTech8242xsDatasheet2025}。总体而言，现有商用产品的遥控体制多采用单频连续波（Continuous Wave, CW）脉冲或常规频移键控，结构简洁且功耗较低，在较高信噪比条件下性能稳定，但在多径扩展强烈或存在窄带干扰的复杂海洋信道中抗干扰裕度有限\cite{LiuYaNanJiYuFHFSKDeShengXueShiFangQiSheJiYuKaiFa2021}。
+图~\ref{fig:chap01_release_products} 展示了若干典型商用声学释放器的实物形态与锚系布放方式，其中图~\ref{fig:chap01_release_products}(a)--(c) 分别呈现安装在浮力框架上的 EdgeTech 8242XS 应答释放器、圆柱形耐压壳体端帽与标牌局部及其经锁链连接重力锚并由船侧下放的作业状态\cite{oceanObservatoriesInitiativeAcousticReleaseImages2026}，图~\ref{fig:chap01_release_products}(d) 则展示了采用不锈钢圆柱壳体与下端释放机构的 iXblue（IXSEA）Oceano 5000 释放器\cite{zhouNovelTsunamiMonitoring2024}。面向深水锚系回收的声学释放器普遍采用圆柱形耐压壳体，一端封装换能器与端帽，另一端集成释放钩或机械解锁机构；实际布放时，释放器串联于锚系浮力体与重力锚之间，接收解脱指令后断开与沉块的连接，带动水下仪器上浮回收。以美国国家科学基金会海洋观测计划（Ocean Observatories Initiative, OOI）采用的 EdgeTech 8242XS 为例，该型设备耐压深度达 $6000\,\mathrm{m}$、额定释放载荷 $5500\,\mathrm{kg}$，遥控指令频段约 $9.3$--$10.7\,\mathrm{kHz}$，壳体长约 $94.6\,\mathrm{cm}$、自重 $36\,\mathrm{kg}$，体现了深水大载荷释放器在承压壳体尺度与低频声学链路上的典型工程特征\cite{edgeTech8242xsDatasheet2025}。总体而言，现有商用产品的遥控体制多采用单频连续波（Continuous Wave, CW）脉冲或常规频移键控，结构简洁且功耗较低，在较高信噪比条件下性能稳定，但在多径扩展强烈或存在窄带干扰的复杂海洋信道中抗干扰裕度有限\cite{LiuYaNanJiYuFHFSKDeShengXueShiFangQiSheJiYuKaiFa2021}。
 
 \begin{figure}[htbp]
   \centering
@@ -49,7 +49,7 @@
     \includegraphics[width=\linewidth,height=4.4cm,keepaspectratio]{figures/chap01fig/acoustic_release_ixblue_oceano5000.jpg}
     \par\smallskip {\wuhao\songti (d) iXblue Oceano 5000 释放器}
   \end{minipage}
-  \caption[典型型号声学释放器实物]{典型型号声学释放器实物\cite{oceanObservatoriesInitiativeAcousticReleaseImages2026,zhouNovelTsunamiMonitoring2024}}
+  \caption[典型型号声学释放器实物]{典型型号声学释放器实物}
   \label{fig:chap01_release_products}
 \end{figure}
 
@@ -63,17 +63,17 @@
 
 在编码、波形与序列增强方向，国内外学者从多个维度提升了跳频与非相干多进制频移键控（M-ary Frequency-Shift Keying, MFSK）系统的链路鲁棒性。国外研究先后提出 Hadamard--Viterbi 联合软判决译码、卷积编码跳频图案及超排列 FSK 波形以降低低信噪比下的误码率\cite{wuHadamardViterbiJoint2022,wolffConvolutionallyCodedHopping2019,lidstromSuperPermutationFSK2024}；针对浅海移动信道，多通道迭代接收机利用跳频频点间的相关性抑制了多径与多普勒引发的符号间干扰\cite{sunIterativeMultichannelFHMFSK2020}。国内研究则在宽间隔跳频序列构造、差分跳频抗跟踪以及面向深海高速需求的 $M$ 元循环移位与多输入多输出（Multiple-Input Multiple-Output, MIMO）扩频体制方面取得持续进展\cite{FengJianLiYiLeiGaiJinDeSuiJiPingYiTiDaiFaGouZaoDeKuanJianGeTiaoPinXuLie2013,SongDongPoTiaoPinXuLieSheJiYanJiuXianZhuangYuWeiLaiFaZhan2024,JinPengChaiFenTiaoPinTongXinXiTongGuanJianJiShuJiXingNengYanJiu2023,ChengLinJiYuMYuanXunHuanYiWeiDeMIMOKuoPinShenHaiShuiShengTongXinFangFa2025}。
 
-在抗干扰与同步捕获方面，理论分析表明跳频非相干 MFSK 体制在多音及部分频带干扰下的误码性能受跳频频点数与干扰带宽占比制约\cite{robertsonMultipleToneInterference1995,katsoulisPerformanceBoundsMultiple1997}；接收端时间与图案同步环节则围绕滑动相关搜索、双通道并行捕获及辅助同步方法开展了持续探索\cite{WangDingTiaoPinTongXinXiTongZhongTongBuJiShuDeYanJiuYuFangZhenFenXi2014,SunHuiXianShuangTongDaoTiaoPinTongXinXiTongTongBuBuHuoFangFa2019}。在工程实现方面，国内学者围绕基于 DSP 的嵌入式水声跳频接收机、自适应跳频以及结合 Turbo 编码的 FH/MFSK 水声通信系统开展了设计与仿真研究\cite{NiuFuQiangJiYuDSPDeQianRuShiShuiShengTiaoPinTongXinJiShuYanJiu2009,HuangWeiLongJiYuZiGuaYingTiaoPinDeShuiShengTongXinXiTongSheJi2014,NiXiaoYuanJiYuFHMFSKDeShuiShengTongXinYanJiu2015,YueLingJiYuTurboBianMaDeFHMFSKShuiShengTongXinXiTongYanJiu2017}；物联网领域的长距离跳频（Long Range Frequency Hopping Spread Spectrum, LR-FHSS）在跳频序列编排与解调资源分配上的思路，对水声跳频遥控也具参考价值\cite{maldonadoEnhancingLRFHSSScalability2025}。现有水声跳频方案多面向较宽工作频段或常规通信场景，通常依赖复杂信道译码、多阵元接收或独立的图案搜索流程；在声学释放器窄接收通带、短指令突发传输与低功耗嵌入式约束下，如何在有限频点数内兼顾宽间隔抗窄带干扰、低开销帧同步与轻量化非相干解调，仍需针对性优化。
+在抗干扰与同步捕获方面，理论分析表明跳频非相干 MFSK 体制在多音及部分频带干扰下的误码性能受跳频频点数与干扰带宽占比制约\cite{robertsonMultipleToneInterference1995,katsoulisPerformanceBoundsMultiple1997}；接收端时间与图案同步环节则围绕滑动相关搜索、双通道并行捕获及辅助同步方法开展了持续探索\cite{WangDingTiaoPinTongXinXiTongZhongTongBuJiShuDeYanJiuYuFangZhenFenXi2014,SunHuiXianShuangTongDaoTiaoPinTongXinXiTongTongBuBuHuoFangFa2019}。在工程实现方面，国内学者围绕基于数字信号处理器（Digital Signal Processor, DSP）的嵌入式水声跳频接收机、自适应跳频以及结合 Turbo 编码的 FH/MFSK 水声通信系统开展了设计与仿真研究\cite{NiuFuQiangJiYuDSPDeQianRuShiShuiShengTiaoPinTongXinJiShuYanJiu2009,HuangWeiLongJiYuZiGuaYingTiaoPinDeShuiShengTongXinXiTongSheJi2014,NiXiaoYuanJiYuFHMFSKDeShuiShengTongXinYanJiu2015,YueLingJiYuTurboBianMaDeFHMFSKShuiShengTongXinXiTongYanJiu2017}；物联网领域的长距离跳频（Long Range Frequency Hopping Spread Spectrum, LR-FHSS）在跳频序列编排与解调资源分配上的思路，对水声跳频遥控也具参考价值\cite{maldonadoEnhancingLRFHSSScalability2025}。现有水声跳频方案多面向较宽工作频段或常规通信场景，通常依赖复杂信道译码、多阵元接收或独立的图案搜索流程；在声学释放器窄接收通带、短指令突发传输与低功耗嵌入式约束下，如何在有限频点数内兼顾宽间隔抗窄带干扰、低开销帧同步与轻量化非相干解调，仍需针对性优化。
 
 \subsection{声线修正技术研究现状}
 
 针对声速分层引起的测距与定位偏差，国内外已形成等效声速修正、声线查表及显式分层声线追踪等多条技术路线。国内较早针对长基线水声定位系统提出声线修正算法并通过湖试与海试验证了精度收益\cite{WangYanLiangGuoLongYiZhongGuaYongYuChangJiXianShuiShengDingWeiXiTongDeShengXianXiuZhengFangFa2002}；后续研究深入分析了走时与声速剖面结构、声源几何位置之间的映射关系，并发展出缺乏实测剖面条件下的自约束定位与声速改正方法\cite{sunRelationshipPropagationTime2019,zhaoSelfconstraintUnderwaterPositioning2023,LongYingZhiShuiXiaShengXueDingWeiShengSuGaiZhengJiDingWeiSuanFaYanJiu2024}。国外研究则分别从分层效应建模补偿与到达时刻精确估计两个环节推进，利用分层声速模型修正传播时延\cite{bergerStratificationEffectCompensation2008}，并通过多特征融合提升首达时刻提取的抗多径能力\cite{maTimeArrivalEstimation2023}。
 
-显式声线追踪虽精度较高，但迭代反演本征声线的计算量随剖面层数和角度搜索精度急剧增长，难以直接部署于实时性受限的工程终端。为此，近年来关于快速声线反演的研究受到重视。Huang 等利用线性分层剖面下传播时间关于初始掠射角的单调性，以二分搜索替代逐角度遍历，并结合剖面简化降低了计算开销\cite{huangFastRaytracingbasedPrecise2024}；后续研究提出传播时间加权的声速剖面自适应简化策略，以在压缩层数的同时维持高精度追踪\cite{buTravelTimeWeightedSSPSimplification2026}。在声学释放器平台集成方面，已有研究探讨了硬件测距实现及测时误差与声速修正对结果的影响\cite{YiQinFengShengXueShiFangQiYingJianSheJiYuCeJuJiShuYanJiu2024}。然而，现有快速迭代定位方案中的深度外层迭代依赖多基元或冗余几何观测；在声学释放器的单应答器作业场景下，单一往返时延观测无法同时独立反演目标深度与声线初始角。因此，亟需在单应答器约束下将近似已知目标深度及其不确定度显式引入分层声线反演模型，并定量厘清剖面简化、测时误差与深度不确定度对斜距和水平距离的不同影响规律。
+显式声线追踪虽精度较高，但迭代反演本征声线的计算量随剖面层数和角度搜索精度急剧增长，难以直接部署于实时性受限的工程终端。为此，近年来关于快速声线反演的研究受到重视。Huang 等\cite{huangFastRaytracingbasedPrecise2024}利用线性分层剖面下传播时间关于初始掠射角的单调性，以二分搜索替代逐角度遍历，并结合剖面简化降低了计算开销；后续研究提出传播时间加权的声速剖面自适应简化策略，以在压缩层数的同时维持高精度追踪\cite{buTravelTimeWeightedSSPSimplification2026}。在声学释放器平台集成方面，已有研究探讨了硬件测距实现及测时误差与声速修正对结果的影响\cite{YiQinFengShengXueShiFangQiYingJianSheJiYuCeJuJiShuYanJiu2024}。然而，现有快速迭代定位方案中的深度外层迭代依赖多基元或冗余几何观测；在声学释放器的单应答器作业场景下，单一往返时延观测无法同时独立反演目标深度与声线初始角。因此，亟需在单应答器约束下将近似已知目标深度及其不确定度显式引入分层声线反演模型，并定量厘清剖面简化、测时误差与深度不确定度对斜距和水平距离的不同影响规律。
 
 \section{论文研究内容及结构}[Main Work and Organization]
 
-围绕声学释放器的高可靠水声通信与高精度快速测距需求，本文结合典型作业流程与系统指标明确嵌入式硬件约束，建立水声信道模型并界定窄带条件下扩频通信的适用边界。在通信算法方面，面向短指令遥控与抗窄带干扰需求，设计基于 $m$ 序列宽间隔跳频图案、正负扫频双线性调频（Linear Frequency Modulation, LFM）前导联合定时同步以及并行自适应 Notch 滤波器非相干解调的 SFH-MFSK 通信算法，并在加性噪声、多径、多普勒时缩及固定窄带干扰四级递增场景下开展消融仿真。在测距算法方面，针对单应答器几何约束构建端侧解耦快速往返测距算法，结合内部处理延时自校标定与首达径检测、常梯度分层声线正演、最大距离缩减准则剖面精简及基于传播时间单调性的二分快速反演，定量厘清目标深度不确定度及各误差源对斜距与水平距离的不同贡献。在平台验证方面，搭建由甲板单元、水下机与收发合置换能器组成的软硬件样机平台并部署嵌入式软件，完成电联调通信测试，并依托室内水槽测试台架开展多状态功耗测试与测试数据记录整理，并在胶州湾开展了 $1.5\,\mathrm{km}$ 距离海试 SFH-MFSK 通信实测验证。
+围绕声学释放器的高可靠水声通信与高精度快速测距需求，本文结合典型作业流程与系统指标明确嵌入式硬件约束，建立水声信道模型并界定窄带条件下扩频通信的适用边界。在通信算法方面，面向短指令遥控与抗窄带干扰需求，设计基于 $m$ 序列宽间隔跳频图案、正负扫频双线性调频（Linear Frequency Modulation, LFM）前导联合定时同步以及并行自适应 Notch 滤波器非相干解调的 SFH-MFSK 通信算法，并在加性噪声、多径、多普勒时缩及固定窄带干扰四级递增场景下开展消融仿真。在测距算法方面，针对单应答器几何约束构建端侧解耦快速往返测距算法，结合内部处理延时自校标定与首达径检测、常梯度分层声线正演、最大距离缩减准则剖面精简及基于传播时间单调性的二分快速反演，定量厘清目标深度不确定度及各误差源对斜距与水平距离的不同贡献。在平台验证方面，搭建由甲板单元、水下机与收发合置换能器组成的软硬件样机平台并部署嵌入式软件，完成电联调通信测试、室内水槽近场水声通信与多状态功耗实测，并在室内水槽与胶州湾 $1.5\,\mathrm{km}$ 外场开展了 SFH-MFSK 通信、内部处理延时自校与往返测距实测验证。
 全文由五章正文及结论部分组成，各部分内容安排如下：
 
 第 1 章为绪论。阐述声学释放器的研究背景与工程意义，梳理国内外在释放器研制、水声跳频通信及声线修正测距三个方向的研究现状，凝练本文拟解决的核心问题，并说明研究内容与章节安排。
@@ -82,8 +82,8 @@
 
 第 3 章为 SFH-MFSK 水声通信算法与仿真。建立 SFH-MFSK 物理与数学模型，阐述宽间隔跳频序列构造、基于双 LFM 前导的帧同步方法与并行自适应 Notch 非相干解调算法，并通过四级递进信道仿真与基线消融，定量评估误码率、同步成功率、完整帧成功率及抗窄带干扰性能。
 
-第 4 章为水下快速测距算法研究与仿真。构建端侧解耦往返测距模型与六类误差源分解框架，推导常梯度分层声线解析正演模型与声速剖面精简方法，设计基于二分搜索的本征声线快速反演算法，并依托中国南海实测 CTD 声速剖面与三类典型结构剖面开展收敛性、传统方法对比、计算复杂度与误差源独立归因仿真验证。
+第 4 章为水下快速测距算法研究与仿真。构建端侧解耦往返测距模型与六类误差源分解框架，推导常梯度分层声线解析正演模型与声速剖面精简方法，设计基于二分搜索的本征声线快速反演算法，并依托中国南海实测温盐深（Conductivity-Temperature-Depth, CTD）声速剖面与三类典型结构剖面开展收敛性、传统方法对比、计算复杂度与误差源独立归因仿真验证。
 
-第 5 章为声学释放器软硬件平台搭建与验证。介绍系统总体架构、水下机与甲板单元硬件设计、嵌入式软件实现与参数配置，展示样机平台及室内水槽试验布置，开展室内电联调通信与多状态功耗实测、胶州湾海试 SFH-MFSK 通信实测验证，并给出与仿真指标相对应的测距与整机测试数据记录格式。
+第 5 章为声学释放器软硬件平台搭建与验证。介绍系统总体架构、水下机与甲板单元硬件设计、嵌入式软件实现与参数配置，展示样机平台及室内水槽试验布置，开展实验室电联调、室内水槽通信与多状态功耗实测及胶州湾海试 SFH-MFSK 通信与首达径测时实测验证，以及室内水槽与胶州湾外场的往返测距、处理延时自校与仿真实测对照分析。
 
-结论部分总结全文研究工作与核心仿真结论，界定研究的适用边界，并展望后续结合水池与海试实测数据的工程化改进方向。
+结论部分总结全文研究工作与核心仿真结论，界定研究的适用边界，并展望后续面向更深水域与复杂海况的工程化改进方向。

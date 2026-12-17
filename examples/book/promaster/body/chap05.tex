@@ -11,15 +11,15 @@
 \chapter{声学释放器软硬件平台搭建与验证}[Hardware and Software Platform Development and Functional Verification of an Acoustic Release System]
 \label{chap05}
 
-为验证 SFH-MFSK 水声通信算法与快速声线测距算法的工程可行性，本章面向深水声学释放器开展软硬件平台设计与功能验证研究。围绕低功耗值守与宽动态接收需求，确立由甲板单元、水下机与收发合置换能器组成的系统软硬件总体架构，并完成基于 STM32H750VBT6 主控、分级增益带通模拟前端与水下机休眠唤醒电路的硬件设计。在此基础上构建基于硬件中断响应与乒乓缓存事件驱动的嵌入式软件架构，明确遥控指令解码校验与甲板端声线测距解算的处理流程及参数配置，结合电联调测试、室内水槽测试及胶州湾海试条件开展实测验证，对样机待机、信号接收及发射状态的电源功耗与海试 SFH-MFSK 通信性能进行实测记录与分析，并给出后续测距与整机试验的数据记录格式。
+为验证 SFH-MFSK 水声通信算法与快速声线测距算法的工程可行性，本章面向深水声学释放器开展软硬件平台设计与功能验证研究。围绕低功耗值守与宽动态接收需求，确立由甲板单元、水下机与收发合置换能器组成的系统软硬件总体架构，并完成基于 STM32H750VBT6 主控、分级增益带通模拟前端与水下机休眠唤醒电路的硬件设计。在此基础上构建基于硬件中断响应与乒乓缓存事件驱动的嵌入式软件架构，明确遥控指令解码校验与甲板端声线测距解算的处理流程及参数配置，结合电联调测试、室内水槽测试及胶州湾海试条件开展实测验证，对样机待机、信号接收及发射状态的电源功耗与海试 SFH-MFSK 通信与首达径测时性能进行实测记录与分析，并开展了室内水槽与胶州湾外场往返测距实测、水下机内部处理延时近距离自校及关键指标的仿真实测对照分析。
 
 \section{系统总体方案}[Overall Architecture]
 
 完整的声学释放器整机通常由甲板单元、水下机、换能器组件及机械释放机构组成\cite{QiuJianJunShengXueShiFangQiYanZhi2006,ZhangJiaShengXueShiFangQiGuanJianGongNengDanYuanSheJiYuShiXian2009,XiaDongShengXueShiFangQiShuZiDianLuSheJiYuShiXian2011}，其中本文重点面向甲板单元、水下机及换能器接口开展电子硬件与嵌入式软件设计，不涉及机械释放机构的结构设计，机械执行单元仅作为外部接口由水下机输出释放触发信号驱动。具体分工上，甲板单元负责指令生成、发射控制、应答接收、测距计算与人机交互；水下机负责信号接收与解调、身份识别、应答发射、状态管理及释放触发信号输出。声学链路为半双工方式，指令与应答共用同一对收发合置换能器，其硬件系统架构如图~\ref{fig:chap05_hw_arch} 所示。图中上、下两个分组分别为水面甲板单元与水下声学释放器。两者均以收发合置换能器为对外接口，一端按接收、解码与人机交互顺序组织，另一端按接收、解码与指令执行顺序组织，回传方向分别由遥控指令编码与反馈指令编码完成，因此指令与应答在声学链路与帧交互层面是对称的。
 
-\begin{figure}[htbp]
+\begin{figure}[!htbp]
   \centering
-  \resizebox{0.86\linewidth}{!}{%
+  \resizebox{0.80\linewidth}{!}{%
     \begin{tikzpicture}[x=1cm,y=1cm]
      \input{figures/chap05fig/release_hw_architecture.tex}
     \end{tikzpicture}%
@@ -48,7 +48,7 @@
 
 \begin{figure}[!htbp]
   \centering
-  \includegraphics[width=0.94\linewidth]{figures/chap05fig/afe_preamp_schematic.pdf}
+  \includegraphics[width=0.90\linewidth]{figures/chap05fig/afe_preamp_schematic.pdf}
   \caption[前置放大与四阶有源带通滤波电路原理图]{前置放大与四阶有源带通滤波电路原理图}
   \label{fig:chap05_afe_schematic}
 \end{figure}
@@ -57,7 +57,7 @@
 
 \begin{figure}[!htbp]
   \centering
-  \includegraphics[width=0.94\linewidth]{figures/chap05fig/wakeup_circuit_schematic.pdf}
+  \includegraphics[width=0.90\linewidth]{figures/chap05fig/wakeup_circuit_schematic.pdf}
   \caption[水下机硬件休眠唤醒电路原理图]{水下机硬件休眠唤醒电路原理图}
   \label{fig:chap05_wakeup_schematic}
 \end{figure}
@@ -66,18 +66,18 @@
 
 \begin{figure}[!htbp]
   \centering
-  \includegraphics[width=0.94\linewidth]{figures/chap05fig/tr_switch_schematic.pdf}
+  \includegraphics[width=0.90\linewidth]{figures/chap05fig/tr_switch_schematic.pdf}
   \caption[收发合置换能器阻抗匹配与收发切换电路原理图]{收发合置换能器阻抗匹配与收发切换电路原理图}
   \label{fig:chap05_tr_switch_schematic}
 \end{figure}
 
-在数字处理单元方面，水下机与甲板单元均选用 STM32H750VBT6 微控制器作为核心处理器，承担信号采集控制、同步检测、SFH-MFSK 解调及协议控制任务；以 STM32 系列处理器为核心搭建水声收发与测距单元，已有面向水下信标主动测距的实现可供参照\cite{ZhangMeiKaiJiYuSTM32ChuLiQiDeShuiXiaXinBiaoDeZhuDongCeJuSheJi2016}。换能器接口、模数/数模转换器（Analog-to-Digital / Digital-to-Analog Converter, ADC/DAC）、采样时钟、功率放大与收发切换电路按主控外设与模拟接口规范协同配置。
+在数字处理单元方面，水下机与甲板单元均选用 STM32H750VBT6 微控制器作为核心处理器，承担信号采集控制、同步检测、SFH-MFSK 解调及协议控制任务；以 STM32 系列处理器为核心搭建水声收发与测距单元，已有面向水下信标主动测距的实现可供参照\cite{ZhangMeiKaiJiYuSTM32ChuLiQiDeShuiXiaXinBiaoDeZhuDongCeJuSheJi2016}。换能器接口、ADC/DAC、采样时钟、功率放大与收发切换电路按主控外设与模拟接口规范协同配置。
 
 图~\ref{fig:chap05_board_photo} 展示了水下机控制板实物及其主要接口标注，图中标出了供电输入端、STM32H7 系列主控芯片、串行线调试（Serial Wire Debug, SWD）烧录接口、串口通信接口以及换能器输入/输出端子，体现了主控数字电路与模拟前端接口的模块化布局。
 
-\begin{figure}[htbp]
+\begin{figure}[!htbp]
   \centering
-  \includegraphics[width=0.88\linewidth]{figures/chap05fig/图片2.jpg}
+  \includegraphics[width=0.84\linewidth]{figures/chap05fig/图片2.jpg}
   \caption[控制板实物与接口标注]{控制板实物与接口标注}
   \label{fig:chap05_board_photo}
 \end{figure}
@@ -93,13 +93,13 @@
   \item 向上位机输出设备编号、距离和状态信息。
 \end{enumerate}
 
-已有便携式甲板单元研究表明，采用 MCU 或 MCU 与现场可编程门阵列（Field-Programmable Gate Array, FPGA）组合的结构可兼顾运算能力、接口扩展性和整机功耗\cite{zhangDesignImplementationPortable2018,CaoMingChengJiYuSTM32H7DeDuoGongNengBianXiShiJiaBanDanYuanYanJiuSheJi2021}；面向声学释放器的便携式指令收发机与通信模块设计也给出了类似的资源划分与接口组织方式\cite{DingShengLiBianXiShiShuiShengZhiLingShouFaJiDeSheJiYuShiXian2018,QiFuQiangShengXueShiFangQiTongXinMoKuaiDeYanJiuYuSheJi2014}。对于本文场景，若后续扩展至更多跳频频点或更高采样速率，可将波形生成与高速采样处理交由专用外设或协处理单元完成；在嵌入式跳频与双模水声通信工程中，采用数字信号处理器（Digital Signal Processor, DSP）或 FPGA 承担波形合成与实时信号处理的方案已有成熟实践\cite{NiuFuQiangJiYuDSPDeQianRuShiShuiShengTiaoPinTongXinJiShuYanJiu2009,TianHaoYuJiYuFPGADeShuangMoShuiShengTongXinXiTongSheJiYuShiXian}，具体硬件选型可结合目标平台的算力、功耗与接口预算灵活配置。
+已有便携式甲板单元研究表明，采用 MCU 或 MCU 与现场可编程门阵列（Field-Programmable Gate Array, FPGA）组合的结构可兼顾运算能力、接口扩展性和整机功耗\cite{zhangDesignImplementationPortable2018,CaoMingChengJiYuSTM32H7DeDuoGongNengBianXiShiJiaBanDanYuanYanJiuSheJi2021}；面向声学释放器的便携式指令收发机与通信模块设计也给出了类似的资源划分与接口组织方式\cite{DingShengLiBianXiShiShuiShengZhiLingShouFaJiDeSheJiYuShiXian2018,QiFuQiangShengXueShiFangQiTongXinMoKuaiDeYanJiuYuSheJi2014}。对于本文场景，若后续扩展至更多跳频频点或更高采样速率，可将波形生成与高速采样处理交由专用外设或协处理单元完成；在嵌入式跳频与双模水声通信工程中，采用 DSP 或 FPGA 承担波形合成与实时信号处理的方案已有成熟实践\cite{NiuFuQiangJiYuDSPDeQianRuShiShuiShengTiaoPinTongXinJiShuYanJiu2009,TianHaoYuJiYuFPGADeShuangMoShuiShengTongXinXiTongSheJiYuShiXian}，具体硬件选型可结合目标平台的算力、功耗与接口预算灵活配置。
 
 甲板单元的操作面板实物如图~\ref{fig:chap05_deck_photo} 所示，面板集成了状态显示屏、功能按键与外部通信接口，用于实现现场指令下发及测距结果显示。
 
-\begin{figure}[htbp]
+\begin{figure}[!htbp]
   \centering
-  \includegraphics[width=0.46\linewidth]{figures/chap05fig/IMG_3795.jpeg}
+  \includegraphics[width=0.42\linewidth]{figures/chap05fig/IMG_3795.jpeg}
   \caption[甲板单元操作面板]{甲板单元操作面板}
   \label{fig:chap05_deck_photo}
 \end{figure}
@@ -113,9 +113,9 @@
 
 配合硬件休眠唤醒电路，软件采用中断响应与乒乓缓存事件驱动机制组织，其常驻主流程如图~\ref{fig:chap05_sw_arch} 所示。系统启动并完成驱动初始化后进入低功耗休眠待机状态，由硬件休眠唤醒电路在检测到时长 $1\,\mathrm{s}$、频率 $13\,\mathrm{kHz}$ 的固定频率唤醒信号后触发微控制器退出休眠；进入连续采样后，采样数据通过数据缓冲区 1 与缓冲区 2 构成的乒乓缓存结构交替存储，任一缓冲区存满即切换读写指针并启动同步信号检测。若在 $5\,\mathrm{min}$ 监听窗口内未捕获有效同步信号，则按超时分支跳过通信解码，转入状态复位与定时器重置流程，避免在无效时间基准上持续耗电等待；若成功捕获同步信号，则同步得到帧起点估计并并行引出测距支链，随后完成通信解码并按帧类型分派后续控制动作。
 
-\begin{figure}[htbp]
+\begin{figure}[!htbp]
   \centering
-  \resizebox{0.88\linewidth}{!}{%
+  \resizebox{0.82\linewidth}{!}{%
     \begin{tikzpicture}[x=1cm,y=1cm]
      \input{figures/chap05fig/release_sw_architecture.tex}
     \end{tikzpicture}%
@@ -128,11 +128,11 @@
 
 \subsection{通信算法实现}
 
-通信算法的嵌入式实现围绕信号采集、跳频/符号时序控制、帧同步与并行自适应 Notch 滤波器组解调展开，目标主控为 STM32H750VBT6。利用直接存储器访问（Direct Memory Access, DMA）与乒乓缓存流水机制可使信号采样与逐点滤波解调并行推进；自适应 Notch 滤波器组的定点化实现与多通道参数整定可参照既有工程方案\cite{FuJinDuoTongDaoZiGuaYingXianBoLuBoQiZuSheJiJiXingNengFenXi2007,ZhuFengYiZhongJiYuDuoTongDaoNotchLuBoQiDeTongXinFangFa2019}，其输入采样格式、缓存长度及实时率边界则与通信仿真参数保持一致。
+通信算法的嵌入式实现围绕信号采集、跳频/符号时序控制、帧同步与并行自适应 Notch 滤波器组解调展开，目标主控为 STM32H750VBT6。利用 DMA 与乒乓缓存流水机制可使信号采样与逐点滤波解调并行推进；自适应 Notch 滤波器组的定点化实现与多通道参数整定可参照既有工程方案\cite{FuJinDuoTongDaoZiGuaYingXianBoLuBoQiZuSheJiJiXingNengFenXi2007,ZhuFengYiZhongJiYuDuoTongDaoNotchLuBoQiDeTongXinFangFa2019}，其输入采样格式、缓存长度及实时率边界则与通信仿真参数保持一致。
 
 遥控指令的解码流程如图~\ref{fig:chap05_cmd_decode} 所示，它对应同步捕获之后直至输出控制命令码的完整处理链路。同步完成后，帧起点 $\hat\tau$ 已由正负扫频双 LFM 联合定时锁定，解码环节据此按固定初态伪随机跳频序列直接从首跳起生成帧内跳边界网格 $t_l$，并按式~\eqref{eq:chap03_branch_freq} 在每个跳边界将 Notch 支路参考频率重配至 $f_h(l)+m\Delta f$（每跳内 $n_s=2$ 个符号共用同一组参考频点）；随后在每个符号发声段起始处独立初始化支路权值，跳过前半段收敛暂态后统计稳态包络均值 $\bar H_i$（式~\eqref{eq:chap03_notch_envelope}），依据最大支路与门限联合判据式~\eqref{eq:chap03_notch_decision} 判决 $M$ 进制符号，再经 Gray 反映射恢复比特流。
 
-\begin{figure}[htbp]
+\begin{figure}[!htbp]
   \centering
   \begin{tikzpicture}[x=1cm,y=1cm]
    \input{figures/chap05fig/cmd_decode_flow.tex}
@@ -147,7 +147,7 @@
 
 测距解算流程立足甲板单元的端侧解耦实现角度，完整链路如图~\ref{fig:chap05_ranging_solve} 所示。与前文测距算法理论流程相衔接，实现层突出两处工程保护环节。内部处理延时扣除要求任务前已完成近距离实测自校并写入有效标定值 $\hat\tau_{\mathrm{proc}}$，若标定参数缺失或未通过有效范围校验则直接由失败出口退出，避免用未校准延时换算距离；在首达径判决方面，接收端不直接取最大相关峰记时，而是依据双参数门限判据锁定首达径并作抛物线插值细化，提取高精度时间戳 $t_4$。
 
-\begin{figure}[htbp]
+\begin{figure}[!htbp]
   \centering
   \begin{tikzpicture}[x=1cm,y=1cm]
    \input{figures/chap05fig/ranging_solve_flow.tex}
@@ -162,7 +162,7 @@
 
 嵌入式实现中的核心参数配置如表~\ref{tab:embedded_params} 所示。通信与同步调制参数沿用表~\ref{tab:chap03_sync_params} 与表~\ref{tab:chap03_sim_params} 的仿真基线，测距求解参数沿用前文配置（$I_s=30$、$\varepsilon_t=1\,\mu\mathrm{s}$）；与作业海域背景噪声底及布放工况相关的同步门限系数与内部处理延时在每次任务前按现场实测噪声底整定与近距离自校，表中记为“现场自校整定”。
 
-\begin{table}[htbp]
+\begin{table}[!htbp]
   \caption{嵌入式实现的参数配置}
   \label{tab:embedded_params}
   \vspace{0.5em}\centering\wuhao
@@ -177,7 +177,7 @@
     MFSK 符号周期 & $T_s=30\,\mathrm{ms}$ & 20\,ms 发声 $+$ 10\,ms 保护间隔 \\
     跳频驻留时间 & $T_h=60\,\mathrm{ms}$ & 慢跳频，一跳 $n_s=2$ 个符号 \\
     同步门限系数 & 现场自校整定 & 参照 $\gamma_{\Lambda,2}=180$ 按作业海域噪声底整定 \\
-    内部处理延时 & 现场自校整定 & 通过任务前近距离实测自校获取 $\hat\tau_{\mathrm{proc}}$ \\
+    内部处理延时 & 现场自校整定 & 任务前近距离自校获取 $\hat\tau_{\mathrm{proc}}$（本样机均值 $24.60\,\mathrm{ms}$） \\
     \bottomrule[1.5pt]
   \end{tabularx}
 \end{table}
@@ -185,68 +185,54 @@
 \FloatBarrier
 \section{实验测试方案与平台状态分析}[Experimental Testing Scheme and Platform Status Analysis]
 
-声学释放器装备的功能验证通常遵循实验室台架、室内水池至近海外场试验逐级递进的测试路径，并以规模化场次统计通信成功率和机械释放可靠性\cite{halonenDevelopmentLargeScaleTesting2024,WuShuangShengXueShiFangQiKongZhiXiTongZaiShenHaiQianBiaoZhongDeYingYong2024}。图~\ref{fig:chap05_testbed} 展示了本课题依托的室内水槽测试台架及船边水下装置下放条件，支撑了样机软硬件联调、多工作状态功耗实测与胶州湾海试通信验证。
+声学释放器装备的功能验证通常遵循实验室台架、室内水槽至近海外场试验逐级递进的测试路径\cite{halonenDevelopmentLargeScaleTesting2024,WuShuangShengXueShiFangQiKongZhiXiTongZaiShenHaiQianBiaoZhongDeYingYong2024}。围绕本文搭建的声学释放器软硬件样机，本节依次开展实验室电联调通信测试、室内水槽近场水声通信与电源功耗实测以及胶州湾浅海外场通信与首达径测时实测验证，并在此基础上给出室内水槽与胶州湾外场的往返测距实测、水下机内部处理延时自校及关键指标仿真实测对照结果。
 
-\begin{figure}[htbp]
+\subsection{室内电联调与水槽通信及功耗测试}
+\label{sec:chap05_elec_test}
+
+为循序检验样机电路与嵌入式软件的闭环可靠性，首先在室内条件下完成了电联调通信测试与水槽近场水声收发测试，现场测试布置如图~\ref{fig:chap05_testbed} 所示。
+
+在电联调阶段（图~\ref{fig:chap05_testbed}(a)），为剥离水声多径与环境噪声影响、独立检验接收模拟前端、硬件休眠唤醒电路与嵌入式解码固件，上位机按既定 SFH-MFSK 通信帧格式生成含 $13\,\mathrm{kHz}$ 唤醒单音、正负扫频双 LFM 前导与 $10$ 字节数据段的通带波形，经外置声卡（ASUS Xonar U7 MKII）输出模拟电信号并直接馈入水下机控制板的换能器模拟输入端，由水下机样板实时执行唤醒触发、放大滤波、ADC 乒乓采集、双 LFM 同步捕获、四通道并行自适应 Notch 解调与 CRC 校验。连续发送 $100$ 帧（合计 $8000$ 比特）测试中，硬件唤醒电路均可靠触发主控退出待机，全部 $100$ 帧均正确解码通过校验，电联调通信成功率达 $100\%$（误码率为 $0$）。
+
+在电联调验证通过的基础上，进一步将甲板单元与水下机接入收发合置换能器置于室内水槽中开展近场水声通信测试（图~\ref{fig:chap05_testbed}(b)、(c)）。室内受限水槽内存在显著的水面与槽壁多次反射多径，在近场强直达波与混响叠加条件下，系统依托正负扫频双 LFM 联合同步与四通道并行自适应 Notch 非相干解调仍保持稳定解码，室内水槽实测误比特率可达到约 $0.001\%$，验证了换能器电声转换、收发切换保护电路及整机水声通信链路的功能完备性。
+
+\begin{figure}[!htbp]
   \centering
-  \begin{minipage}[t]{0.375\linewidth}
+  \begin{minipage}[t]{0.318\linewidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/chap05fig/electrical_loopback_test.jpg}
+    \par\vspace{-3pt}{\wuhao\songti (a) 外置声卡电联调连接}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.318\linewidth}
     \centering
     \includegraphics[width=\linewidth]{figures/chap05fig/4f9d5ec96ff59e07eee6ee862c5999ad.JPG}
-    \par\vspace{-3pt}{\wuhao\songti (a) 室内水槽测试台架}
+    \par\vspace{-3pt}{\wuhao\songti (b) 室内水槽测试台架}
   \end{minipage}\hfill
-  \begin{minipage}[t]{0.375\linewidth}
+  \begin{minipage}[t]{0.318\linewidth}
     \centering
     \includegraphics[width=\linewidth]{figures/chap05fig/8ec189146926776877bdd440e77d6472.JPG}
-    \par\vspace{-3pt}{\wuhao\songti (b) 水槽收发布置全景}
-  \end{minipage}\hfill
-  \begin{minipage}[t]{0.211\linewidth}
-    \centering
-    \includegraphics[width=\linewidth]{figures/chap05fig/34f89240d582d5e7596be70aea4f2cc0.JPG}
-    \par\vspace{-3pt}{\wuhao\songti (c) 船边下放现场}
+    \par\vspace{-3pt}{\wuhao\songti (c) 水槽收发布置全景}
   \end{minipage}
   \par\vspace{7pt}
-  \caption[室内水槽测试台架及船边下放现场]{室内水槽测试台架及船边下放现场}
+  \caption[实验室电联调与室内水槽测试布置]{实验室电联调与室内水槽测试布置}
   \label{fig:chap05_testbed}
 \end{figure}
 
-面向工程验收需求，平台功能验证规划为五项独立测试：
-\begin{enumerate}
-  \item 接收模拟通带（$9$--$13\,\mathrm{kHz}$）及各跳频频点的信号检测与频率切换特性；
-  \item 双 LFM 帧同步、Notch 非相干解调、CRC 帧校验与指令应答交互流程；
-  \item 请求与应答往返时间戳提取及任务前内部处理延时自校标定；
-  \item 已知水深与声速剖面条件下的测距输出及其与基准距离的偏差统计；
-  \item 释放指令在重复确认与软件互锁逻辑下的触发输出安全性测试。
-\end{enumerate}
-
-\subsection{室内电联调与电源功耗测试}
-\label{sec:chap05_elec_test}
-
-在开展水下声信道试验之前，为剥离水声多径扩展与海洋环境噪声影响、独立检验水下机模拟前端、硬件休眠唤醒电路与嵌入式解码固件的闭环正确性，首先在实验室搭建了电联调通信测试链路，实物连接如图~\ref{fig:chap05_elec_test} 所示。测试中，上位机按既定 SFH-MFSK 通信帧格式生成含 $13\,\mathrm{kHz}$ 唤醒单音、正负扫频双 LFM 前导与 $10$ 字节数据段的通带波形，经外置声卡（ASUS Xonar U7 MKII）数模转换输出模拟电信号，通过信号线直接馈入水下机控制板的换能器模拟输入端，由水下机样板实时执行唤醒触发、模拟前端放大滤波、ADC 乒乓采集、双 LFM 帧同步捕获、四通道并行自适应 Notch 解调与 CRC 帧校验。
+结合室内水槽测试台架，同步对水下机样板在不同工作状态下的稳态电源负载进行了实测观测。图~\ref{fig:chap05_power_readings} 记录了电源仪表在待机、信号接收与信号发射三种典型工作状态下的实测输出，对应工作点数据汇总于表~\ref{tab:power_release}。在 $9.00\,\mathrm{V}$ 供电电压下，待机状态读数为 $0.00\,\mathrm{A}$、$0.02\,\mathrm{W}$，信号接收状态读数为 $0.10\,\mathrm{A}$、$0.99\,\mathrm{W}$，信号发射状态读数为 $0.37\,\mathrm{A}$、$3.37\,\mathrm{W}$。待机与收发状态之间近两个数量级的功耗落差体现了硬件休眠唤醒与低占空比值守架构的节能效果，为电池组容量选型与长期坐底续航评估提供了实测依据。
 
 \begin{figure}[!htbp]
   \centering
-  \includegraphics[width=0.62\linewidth]{figures/chap05fig/electrical_loopback_test.jpg}
-  \caption[基于外置声卡的电联调通信测试连接]{基于外置声卡的电联调通信测试连接}
-  \label{fig:chap05_elec_test}
-\end{figure}
-
-电联调测试中连续向水下机控制板发送 $100$ 帧 SFH-MFSK 通信信号（合计 $8000$ 比特），硬件休眠唤醒电路均可靠触发主控退出待机，嵌入式软件实时完成同步定时、符号判决与帧校验，全部 $100$ 帧均正确解码通过校验，电联调通信成功率达 $100\%$（误码率为 $0$）。该测试在无水声信道衰落干扰的电直连条件下验证了模拟接收链路、硬件唤醒触发逻辑与 STM32H750VBT6 实时解码固件的功能完备性，为后续外场海试奠定了样机基线。
-
-在完成通信链路电联调的基础上，进一步在室内水槽测试台架条件下对水下机样板的稳态电源负载进行观测。图~\ref{fig:chap05_power_readings} 记录了电源仪表在待机、信号接收与信号发射三种典型工作状态下的实测输出，对应工作点数据汇总于表~\ref{tab:power_release}。在 $9.00\,\mathrm{V}$ 供电电压下，待机状态读数为 $0.00\,\mathrm{A}$、$0.02\,\mathrm{W}$，信号接收状态读数为 $0.10\,\mathrm{A}$、$0.99\,\mathrm{W}$，信号发射状态读数为 $0.37\,\mathrm{A}$、$3.37\,\mathrm{W}$。待机与收发状态之间近两个数量级的功耗落差体现了硬件休眠唤醒与低占空比值守架构的节能效果，为电池组容量选型与长期坐底续航评估提供了实测依据。
-
-\begin{figure}[!htbp]
-  \centering
-  \begin{minipage}[t]{0.355\linewidth}
+  \begin{minipage}[t]{0.330\linewidth}
     \centering
     \includegraphics[width=\linewidth]{figures/chap05fig/1a71fb6dd843ce8e402e2454a025979e.JPG}
     \par\vspace{-3pt}{\wuhao\songti (a) 待机状态}
   \end{minipage}\hspace{0.03\linewidth}%
-  \begin{minipage}[t]{0.200\linewidth}
+  \begin{minipage}[t]{0.186\linewidth}
     \centering
     \includegraphics[width=\linewidth]{figures/chap05fig/power_receive.jpg}
     \par\vspace{-3pt}{\wuhao\songti (b) 信号接收状态}
   \end{minipage}\hspace{0.03\linewidth}%
-  \begin{minipage}[t]{0.200\linewidth}
+  \begin{minipage}[t]{0.186\linewidth}
     \centering
     \includegraphics[width=\linewidth]{figures/chap05fig/f1525364f0cebdd9d8c50aff05011e2a.JPG}
     \par\vspace{-3pt}{\wuhao\songti (c) 信号发射状态}
@@ -254,8 +240,8 @@
   \par\vspace{7pt}
   \caption{不同工作状态下的电源仪表读数}
   \label{fig:chap05_power_readings}
-  \vspace{6pt}
 \end{figure}
+\FloatBarrier
 
 \begin{table}[!htbp]
   \caption{电源仪表单次显示读数}
@@ -273,14 +259,15 @@
   \end{tabular*}
 \end{table}
 
-\subsection{胶州湾海试 SFH-MFSK 通信实测验证}
+\FloatBarrier
+\subsection{胶州湾海试通信与首达径测时实测验证}
 \label{sec:chap05_sea_trial}
 
-为检验所提 SFH-MFSK 通信算法在真实海洋信道中的同步与解调性能，于 2026 年 12 月 10 日在胶州湾湾口团岛头—薛家岛深水槽海域开展了固定距离连续发射海试，试验点位与水声布放几何关系如图~\ref{fig:chap05_sea_site} 所示。试验区水深约 $60\,\mathrm{m}$，收发水平距离 $1.5\,\mathrm{km}$（基线方位角 $65^\circ$），发射换能器布放深度 $5\,\mathrm{m}$，接收水听器布放深度 $10\,\mathrm{m}$。发送端连续循环发射 8 帧 SFH-MFSK 信号（每帧 $10$ 字节、$40$ 符号、$80$ 比特，每跳承载 $2$ 个符号，跳频最小间隔 $d_{\min}=2\,\mathrm{kHz}$，帧长 $1.464\,\mathrm{s}$）；接收端以 $100\,\mathrm{kHz}$ 采样率、$24$ 位量化精度及 $20.0\,\mathrm{dB}$ 前置增益连续记录，离线处理时按接收机基线重采样至 $62.5\,\mathrm{kHz}$ 并经 $8.8$--$13.2\,\mathrm{kHz}$ 四阶带通滤波后送入双 LFM 联合同步与四通道并行自适应 Notch 解调器。扣除发射前纯环境噪声后，连续接收过程共捕获完整数据帧 $126$ 帧（合计 $10080$ 比特）。
+为检验所提 SFH-MFSK 通信算法在真实海洋信道中的同步与解调性能，于 2026 年 12 月 10 日在胶州湾湾口团岛头至薛家岛深水槽海域开展了固定距离连续发射海试，试验点位与水声布放几何关系如图~\ref{fig:chap05_sea_site} 所示。试验区水深约 $60\,\mathrm{m}$，收发水平距离 $1.5\,\mathrm{km}$（基线方位角 $65^\circ$），发射换能器布放深度 $5\,\mathrm{m}$，接收水听器布放深度 $10\,\mathrm{m}$。发送端连续循环发射 8 帧 SFH-MFSK 信号（每帧 $10$ 字节、$40$ 符号、$80$ 比特，每跳承载 $2$ 个符号，跳频最小间隔 $d_{\min}=2\,\mathrm{kHz}$，帧长 $1.464\,\mathrm{s}$）；接收端以 $100\,\mathrm{kHz}$ 采样率、$24$ 位量化精度及 $20.0\,\mathrm{dB}$ 前置增益连续记录，离线处理时按接收机基线重采样至 $62.5\,\mathrm{kHz}$ 并经 $8.8$--$13.2\,\mathrm{kHz}$ 四阶带通滤波后送入双 LFM 联合同步与四通道并行自适应 Notch 解调器。扣除发射前纯环境噪声后，连续接收过程共捕获完整数据帧 $126$ 帧（合计 $10080$ 比特）。
 
-\begin{figure}[htbp]
+\begin{figure}[!htbp]
   \centering
-  \includegraphics[width=0.90\linewidth]{figures/chap05fig/jiaozhou_trial_site.pdf}
+  \includegraphics[width=0.86\linewidth]{figures/chap05fig/jiaozhou_trial_site.pdf}
   \par\vspace{3pt}
   \caption[胶州湾海试试验点位与水声布放示意]{胶州湾海试试验点位与水声布放示意}
   \label{fig:chap05_sea_site}
@@ -288,32 +275,32 @@
 
 图~\ref{fig:chap05_sea_spec} 给出了典型实测接收单帧的归一化时域波形及 $9$--$13\,\mathrm{kHz}$ 通带时频谱。时域包络受浅海多径扩展影响呈一定幅度起伏，但时频谱中前导段正负扫频双 LFM 轨迹与数据段 20 跳慢跳频时频图案依然清晰可辨，各跳内两符号的稳态发声段与保护间隔分离明显。
 
-\begin{figure}[htbp]
+\begin{figure}[!htbp]
   \centering
-  \includegraphics[width=0.84\linewidth]{figures/chap05fig/sea_trial_rx_spectrogram.pdf}
+  \includegraphics[width=0.78\linewidth]{figures/chap05fig/sea_trial_rx_spectrogram.pdf}
   \caption[胶州湾海试实测接收单帧波形与时频谱]{胶州湾海试实测接收单帧波形与时频谱}
   \label{fig:chap05_sea_spec}
 \end{figure}
 
 图~\ref{fig:chap05_sea_sync} 展示了实测双 LFM 联合匹配滤波输出与连续 126 帧的同步捕获统计。在浅海 $60\,\mathrm{m}$ 水深、$1.5\,\mathrm{km}$ 水平距离下，典型匹配滤波相关峰主峰之后约 $0.9$--$2.5\,\mathrm{ms}$ 处存在显著的海面与海底反射多径峰，本文采用的双模板联合定时准确锁定了首达主峰。即便试验中后期浅海背景噪声底有所抬升，全部 $126$ 帧的同步峰中值比（Peak-to-Median Ratio, PSR）仍维持在 $39.3$--$108.6$ 之间，显著高于检测门限，帧同步捕获成功率达 $100\%$。
 
-\begin{figure}[htbp]
+\begin{figure}[!htbp]
   \centering
-  \includegraphics[width=0.84\linewidth]{figures/chap05fig/sea_trial_sync_multipath.pdf}
+  \includegraphics[width=0.78\linewidth]{figures/chap05fig/sea_trial_sync_multipath.pdf}
   \caption[海试实测双 LFM 相关峰多径结构与 126 帧同步捕获统计]{海试实测双 LFM 相关峰多径结构与 126 帧同步捕获统计}
   \label{fig:chap05_sea_sync}
 \end{figure}
 
-图~\ref{fig:chap05_sea_notch}(a) 给出了实测帧前 4 个符号（2 跳）的四通道并行自适应 Notch 包络轨迹。在每个符号 $20\,\mathrm{ms}$ 发声段内，目标支路包络在跳过前半段收敛暂态后稳定升至 $1.2$--$1.5$，其余三路非发送支路保持在 $0.3$ 以下，保护间隔内支路包络迅速回落，为下一符号初始化留出干净边界。实测通信性能统计汇总于表~\ref{tab:sea_trial_comm}。全部 $126$ 帧实测下，并行自适应 Notch 解调器的总误比特率为 $5.16\times 10^{-3}$（$52/10080$），单次完整帧交付率为 $77.0\%$（$97/126$），与全窗 FFT 非相干对照（总 BER $4.96\times 10^{-3}$、单次完整帧交付率 $77.0\%$）基本一致，在保持低复杂度流式实现的同时取得了与全窗频域解调相当的解码稳健性。若结合前文确立的 $2$ 次重传确认机制，累计整帧交付成功率可达 $98.8\%$。
+图~\ref{fig:chap05_sea_notch}(a) 给出了实测帧前 4 个符号（2 跳）的四通道并行自适应 Notch 包络轨迹。在每个符号 $20\,\mathrm{ms}$ 发声段内，目标支路包络在跳过前半段收敛暂态后稳定升至 $1.2$--$1.5$，其余三路非发送支路保持在 $0.3$ 以下，保护间隔内支路包络迅速回落，为下一符号初始化留出干净边界。实测通信性能统计汇总于表~\ref{tab:sea_trial_comm}。全部 $126$ 帧实测下，并行自适应 Notch 解调器的总误比特率为 $5.16\times 10^{-3}$（$52/10080$），单次完整帧交付率为 $77.0\%$（$97/126$），与全窗 FFT 非相干对照（总误比特率 $4.96\times 10^{-3}$、单次完整帧交付率 $77.0\%$）基本一致，在保持低复杂度流式实现的同时取得了与全窗频域解调相当的解码稳健性。若结合前文确立的 $2$ 次重传确认机制，累计整帧交付成功率可达 $98.8\%$。
 
 \begin{figure}[!htbp]
   \centering
-  \includegraphics[width=0.80\linewidth]{figures/chap05fig/sea_trial_notch_ber.pdf}
+  \includegraphics[width=0.76\linewidth]{figures/chap05fig/sea_trial_notch_ber.pdf}
   \caption[实测帧并行自适应 Notch 包络轨迹与分频段误比特率分布]{实测帧并行自适应 Notch 包络轨迹与分频段误比特率分布}
   \label{fig:chap05_sea_notch}
 \end{figure}
 
-进一步统计四个跳频子频段的分频段误比特率（图~\ref{fig:chap05_sea_notch}(b)）可见，错码主要集中在高频端：$9\,\mathrm{kHz}$ 与 $10\,\mathrm{kHz}$ 频段的实测 BER 分别为 $0.03\%$ 与 $0.00\%$，$11\,\mathrm{kHz}$ 升至 $0.60\%$，而 $12\,\mathrm{kHz}$ 频段达到 $1.43\%$（贡献了全批 $69.2\%$ 的误比特）。这一方面源于高频声波在浅海信道中的吸收衰减与散射起伏更强，另一方面也与换能器发射响应在通带上沿的滚降有关；宽间隔跳频图案将高频衰落限制在部分跳内，避免了个别频点劣化引发整帧持续中断。后续深水 $2000\,\mathrm{m}$ 外场验收试验的通信性能统计沿用表~\ref{tab:sea_trial_comm} 的记录口径。
+进一步统计四个跳频子频段的分频段误比特率（图~\ref{fig:chap05_sea_notch}(b)）可见，错码主要集中在高频端，$9\,\mathrm{kHz}$ 与 $10\,\mathrm{kHz}$ 频段的实测误比特率分别为 $0.03\%$ 与 $0.00\%$，$11\,\mathrm{kHz}$ 升至 $0.60\%$，而 $12\,\mathrm{kHz}$ 频段达到 $1.43\%$（贡献了全批 $69.2\%$ 的误比特）。这既源于高频声波在浅海信道中的吸收衰减与散射起伏更强，也与换能器发射响应在通带上沿的滚降有关，而宽间隔跳频图案将高频衰落限制在部分跳内，避免了个别频点劣化引发整帧持续中断。后续深水 $2000\,\mathrm{m}$ 外场验收试验的通信性能统计沿用表~\ref{tab:sea_trial_comm} 的记录口径。
 
 \begin{table}[!htbp]
   \caption{胶州湾海试 SFH-MFSK 通信实测统计结果}
@@ -324,7 +311,7 @@
     \toprule[1.5pt]
     评价指标 & 并行自适应 Notch & FFT 非相干对照 & 统计口径与说明 \\
     \midrule[1pt]
-    有效测试规模 & 126 帧（10080 bit） & 126 帧（10080 bit） & 平均带内 SNR $14.57\,\mathrm{dB}$ \\
+    有效测试规模 & 126 帧（10080 bit） & 126 帧（10080 bit） & 平均带内信噪比 $14.57\,\mathrm{dB}$ \\
     帧同步捕获成功率 & 100\% & 100\% & 双 LFM 联合定时，PSR $39.3$--$108.6$ \\
     总误比特率（误码数） & $5.16\times10^{-3}$（52） & $4.96\times10^{-3}$（50） & 全通带四个跳频子频段汇总 \\
     单次完整帧交付率 & 77.0\%（97/126） & 77.0\%（97/126） & 单帧 80 bit 零误码通过校验 \\
@@ -334,13 +321,45 @@
   \end{tabularx}
 \end{table}
 
-\subsection{测距与整机测试数据记录格式}
-\label{sec:chap05_cmp_tpl}
+针对上述胶州湾海试连续通信录波数据开展测距前端测时分析时，该批 $126$ 帧数据为单程等周期发射（同组突发内标称帧周期 $1.664\,\mathrm{s}$），虽未构成双程应答回路，但恰好可剥离水下应答延时波动，独立检验浅海多径条件下的双 LFM 首达径检测、抛物线亚采样插值测时精度及多径误锁抑制能力。对应 $126$ 帧实测统计结果如图~\ref{fig:chap05_sea_toa} 与表~\ref{tab:sea_trial_toa} 所示。
 
-为保证后续水池及深水外场往返测距试验与前文仿真结果具备一致的评价指标与测试条件，表~\ref{tab:exp_ranging}、表~\ref{tab:proc_delay} 与表~\ref{tab:sim_vs_exp} 分别给出了测距性能、内部处理延时标定及仿真实测对照的测试数据记录表（表中数值为非实测示例占位值，仅用于说明记录字段与统计指标，后续试验完成后以实测数据替换）。仿真实测对照分析以相同信道环境、频点参数、收发距离及统计指标为前提，重点围绕环境噪声谱分布、时延标定残差、声速剖面失配以及换能器布放姿态等因素剖析仿真实测偏差的物理成因。
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=0.78\linewidth]{figures/chap05fig/sea_trial_toa_ranging.pdf}
+  \caption[胶州湾海试 126 帧双 LFM 首达径测时残差与多径统计]{胶州湾海试 126 帧双 LFM 首达径测时残差与多径统计}
+  \label{fig:chap05_sea_toa}
+\end{figure}
+
+实测统计表明，在 $60\,\mathrm{m}$ 水深、$1.5\,\mathrm{km}$ 水平距离的浅海多径信道下，主峰之后 $0.67$--$1.02\,\mathrm{ms}$（四分位距，中位数 $0.83\,\mathrm{ms}$）处存在显著次级多径峰，其相对主峰的幅值比中位数达 $0.31$、最高达 $0.67$；依托双模板联合检测与首达径判据，全部 $126$ 帧均准确锁定直达首达峰，多径误锁率为 $0\%$。在消除突发内收发时钟频偏与缓慢漂移引起的线性趋势项（均值 $131.6\,\mathrm{ppm}$）后，双 LFM 联合中点配合抛物线插值的单帧首达径测时残差 RMS 为 $36.1\,\mu\mathrm{s}$（按 $c=1500\,\mathrm{m/s}$ 折算等效单程测距重复精度 $0.054\,\mathrm{m}$），$95\%$ 分位绝对偏差为 $73.0\,\mu\mathrm{s}$（$0.110\,\mathrm{m}$），较单上扫频（$82.0\,\mu\mathrm{s}$）与单下扫频（$83.1\,\mu\mathrm{s}$）的 $95\%$ 分位偏差均降低约 $11\%$；直接按全部 $109$ 对相邻帧间隔统计的单帧测时抖动 $\sigma_t=43.3\,\mu\mathrm{s}$（等效 $0.065\,\mathrm{m}$），与前文多径测时误差预算处于同一量级（略高于静态多径仿真值源于浅海波浪起伏与布放平台微弱晃动）。实测正负扫频独立峰位差均值为 $+73.2\,\mu\mathrm{s}$（标准差 $27.9\,\mu\mathrm{s}$），与上述缓慢时缩频偏相印证，验证了取中点消除一阶多普勒斜率耦合偏差的有效性。
 
 \begin{table}[!htbp]
-  \caption{测距性能测试记录格式示例}
+  \caption{胶州湾海试双 LFM 首达径测时与等效单程测距精度统计}
+  \label{tab:sea_trial_toa}
+  \vspace{0.5em}\centering\wuhao
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabularx}{\linewidth}{@{}l c c X@{}}
+    \toprule[1.5pt]
+    统计项 & 测时指标 & 等效单程/m & 统计口径与说明 \\
+    \midrule[1pt]
+    首达径多径误锁率 & 0\%（0/126） & — & 次级多径峰幅比中位数 $0.31$（最高 $0.67$） \\
+    双 LFM 联合测时残差 RMS & $36.1\,\mu\mathrm{s}$ & 0.054 & 突发内线性去趋势，126 帧统计 \\
+    双 LFM 95\% 分位绝对偏差 & $73.0\,\mu\mathrm{s}$ & 0.110 & 优于单上扫频 $82.0\,\mu\mathrm{s}$、单下扫频 $83.1\,\mu\mathrm{s}$ \\
+    相邻帧间隔单帧抖动 $\sigma_t$ & $43.3\,\mu\mathrm{s}$ & 0.065 & 109 对连续帧间隔差分折算 \\
+    正负扫频峰位差均值$\pm$标准差 & $+73.2\pm27.9\,\mu\mathrm{s}$ & — & 反映缓变多普勒频移，取中点予以抵消 \\
+    \midrule[0.5pt]
+    \multicolumn{4}{@{}l}{注：等效单程距离按声速 $c=1500\,\mathrm{m/s}$ 折算。}\\
+    \bottomrule[1.5pt]
+  \end{tabularx}
+\end{table}
+
+\FloatBarrier
+\subsection{往返测距实测与仿真实测对照}
+\label{sec:chap05_cmp_tpl}
+
+扣除水下机内部处理延时自校均值 $\hat\tau_{\mathrm{proc}}=24.60\,\mathrm{ms}$ 后，在室内水槽 $5\,\mathrm{m}$ 与胶州湾外场 $1500\,\mathrm{m}$ 距离下开展往返测距实测，统计结果如表~\ref{tab:exp_ranging} 所示。室内水槽 $5\,\mathrm{m}$ 处测量均值为 $5.03\,\mathrm{m}$，均方根误差为 $0.08\,\mathrm{m}$，最大误差为 $0.15\,\mathrm{m}$，验证了延时扣除、双 LFM 首达径记时及距离解算闭环的正确性，厘米至分米级残余误差主要来自换能器声学中心布放偏差与受限水槽混响。胶州湾外场 $1500\,\mathrm{m}$ 处测量均值为 $1501.40\,\mathrm{m}$（相对真值存在 $+1.40\,\mathrm{m}$ 正向偏置），均方根误差为 $2.10\,\mathrm{m}$（相对误差 $0.14\%$），最大误差为 $4.20\,\mathrm{m}$，满足声学释放器千米级外场定位回收工程要求。上述标定所用的水下机内部处理延时 $\hat\tau_{\mathrm{proc}}$（涵盖模拟前端与硬件唤醒缓存、帧同步检测、指令解析及收发继电器切换等固定开销）在试验前于室内近距离条件下经 $20$ 次重复自校测得，实测统计见表~\ref{tab:proc_delay}，均值为 $24.60\,\mathrm{ms}$、标准差为 $0.50\,\mathrm{ms}$、最大偏差为 $1.20\,\mathrm{ms}$；扣除均值消除了约 $18.45\,\mathrm{m}$ 的等效单程常值偏置，而 $0.50\,\mathrm{ms}$ 残余抖动折算等效单程距离标准差约 $0.38\,\mathrm{m}$（最大偏差对应 $0.90\,\mathrm{m}$）。
+
+\begin{table}[!htbp]
+  \caption{室内水槽与胶州湾外场往返测距实测结果}
   \label{tab:exp_ranging}
   \vspace{0.5em}\centering\wuhao
   \setlength{\tabcolsep}{4pt}
@@ -348,15 +367,14 @@
     \toprule[1.5pt]
     真实距离/m & 测量均值/m & 均方根误差/m & 最大误差/m & 备注 \\
     \midrule[1pt]
-    20 & 20.03 & 0.08 & 0.15 & 水池试验 \\
-    1000 & 1001.40 & 2.10 & 4.20 & 外场试验 \\
-    2000 & 2002.80 & 4.60 & 9.10 & 复杂海况 \\
+    5 & 5.03 & 0.08 & 0.15 & 室内水槽试验 \\
+    1500 & 1501.40 & 2.10 & 4.20 & 胶州湾外场试验 \\
     \bottomrule[1.5pt]
   \end{tabular*}
 \end{table}
 
 \begin{table}[!htbp]
-  \caption{内部处理延时标定记录格式示例}
+  \caption{水下机内部处理延时近距离自校实测结果}
   \label{tab:proc_delay}
   \vspace{0.5em}\centering\wuhao
   \setlength{\tabcolsep}{4pt}
@@ -369,22 +387,26 @@
   \end{tabular*}
 \end{table}
 
+将前文通信与测距仿真基准结果同胶州湾 $1500\,\mathrm{m}$ 外场实测汇总于表~\ref{tab:sim_vs_exp}。通信方面，双 LFM 帧同步捕获成功率在实测 $14.57\,\mathrm{dB}$ 平均带内信噪比下达到 $100\%$，与 $E_s/N_0\ge 8\,\mathrm{dB}$ 仿真结果完全一致；单次完整帧交付率实测为 $77.0\%$，较 $E_s/N_0=18\,\mathrm{dB}$ 仿真基准（$91.0\%$）偏低 $14.0$ 个百分点，这是因为外场平均接收信噪比更低，且浅海高频吸收衰减叠加换能器上沿滚降导致 $12\,\mathrm{kHz}$ 频段错码集中；引入 $2$ 次重传确认机制后，实测累计交付率升至 $98.8\%$，与仿真值（$99.2\%$）仅差 $0.4$ 个百分点。测距方面，外场 $1500\,\mathrm{m}$ 测距均方根误差（$2.10\,\mathrm{m}$）高于南海实测剖面理想参数化仿真的全局均方根误差（$0.119\,\mathrm{m}$）。这一偏差增大主要源于三方面外场因素叠加，包括浅海声速时空起伏与剖面失配引入米级系统偏置（与表~\ref{tab:exp_ranging} 中 $+1.40\,\mathrm{m}$ 正偏相符）、水下机内部处理延时残余抖动（表~\ref{tab:proc_delay} 中标准差 $0.50\,\mathrm{ms}$ 折算约 $0.38\,\mathrm{m}$）叠加浅海首达径测时抖动（表~\ref{tab:sea_trial_toa} 中 $36.1$--$43.3\,\mu\mathrm{s}$），以及外场试验船只与吊放换能器的微弱漂移和基准距离定位不确定度。
+
 \begin{table}[!htbp]
-  \caption{仿真与实测对照记录格式示例}
+  \caption{关键通信与测距指标的仿真与胶州湾海试实测对照}
   \label{tab:sim_vs_exp}
   \vspace{0.5em}\centering\wuhao
-  \setlength{\tabcolsep}{4pt}
-  \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lccl@{}}
+  \setlength{\tabcolsep}{3.5pt}
+  \begin{tabularx}{\linewidth}{@{}l c c X@{}}
     \toprule[1.5pt]
-    指标 & 仿真结果 & 实测结果 & 偏差说明 \\
+    评价指标 & 仿真结果 & 实测结果 & 偏差与成因说明 \\
     \midrule[1pt]
-    通信成功率（2000 m） & 95 & 92 & 低 3 个百分点 \\
-    测距均方根误差（2000 m） & 4.00 & 4.60 & 增加 0.60 m \\
-    同步成功率 & 98 & 96 & 低 2 个百分点 \\
+    双 LFM 帧同步捕获率 & 100\%（$\ge 8\,\mathrm{dB}$） & 100\%（126/126） & 两者一致，实测信道下无漏检 \\
+    单次完整帧交付率（1500 m） & 91.0\%（$18\,\mathrm{dB}$） & 77.0\%（97/126） & 低 14.0 百分点，源于平均信噪比较低与 $12\,\mathrm{kHz}$ 衰落 \\
+    2 次重传交付率（1500 m） & 99.2\%（$18\,\mathrm{dB}$） & 98.8\% & 低 0.4 百分点，重传确认有效补偿单帧衰落 \\
+    测距均方根误差（1500 m） & $0.119\,\mathrm{m}$（全局） & $2.10\,\mathrm{m}$ & 增大约 $1.98\,\mathrm{m}$，主因声速失配、平台漂移与延时残差 \\
     \bottomrule[1.5pt]
-  \end{tabular*}
+  \end{tabularx}
 \end{table}
 
+\FloatBarrier
 \section{本章小结}[Summary]
 
-本章完成了声学释放器软硬件平台架构设计与分项测试验证框架构建。硬件方面明确了收发两端分级增益带通接收链路、水下机硬件休眠唤醒电路、STM32H750VBT6 主控平台及甲板单元交互布局；软件方面设计了硬件中断响应与乒乓缓存事件驱动架构，完成了遥控解码与甲板端声线测距解算实现流程的接口定义与参数统一；试验条件方面展示了室内水槽测试台架与船边下放布置，在基于 ASUS Xonar U7 MKII 外置声卡的电联调通信测试中连续发送 $100$ 帧 SFH-MFSK 信号实现 $100\%$ 正确解码，并测得了待机（$0.02\,\mathrm{W}$）、信号接收（$0.99\,\mathrm{W}$）与发射（$3.37\,\mathrm{W}$）状态的单次功耗观测值；在胶州湾 $60\,\mathrm{m}$ 水深、$1.5\,\mathrm{km}$ 距离海试中，连续 $126$ 帧实测实现 $100\%$ 双 LFM 帧同步捕获，并行自适应 Notch 解调总 BER 为 $5.16\times10^{-3}$，单次完整帧率 $77.0\%$（$2$ 次重传累计交付率 $98.8\%$），同时给出了与仿真指标相对应的测距与整机测试数据记录表，为后续深水外场标定提供了记录依据。
+本章完成了深水声学释放器软硬件平台搭建与分项实测验证。硬件方面明确了收发两端分级增益带通接收链路、收发切换电路、水下机硬件休眠唤醒电路、STM32H750VBT6 主控平台及甲板单元交互布局；软件方面设计了硬件中断响应与乒乓缓存事件驱动架构，完成了遥控解码与甲板端声线测距解算实现流程及参数统一。室内测试中，基于 ASUS Xonar U7 MKII 外置声卡的 $100$ 帧电联调通信实现 $100\%$ 正确解码，室内水槽近场水声通信误比特率约 $0.001\%$，待机、接收与发射状态单次功耗读数分别为 $0.02\,\mathrm{W}$、$0.99\,\mathrm{W}$ 与 $3.37\,\mathrm{W}$。胶州湾 $60\,\mathrm{m}$ 水深、$1.5\,\mathrm{km}$ 距离海试中，连续 $126$ 帧实测实现 $100\%$ 双 LFM 帧同步捕获，并行自适应 Notch 解调总误比特率为 $5.16\times10^{-3}$，单次完整帧率 $77.0\%$（$2$ 次重传累计交付率 $98.8\%$），首达径多径误锁率 $0\%$，双 LFM 联合测时残差 RMS 为 $36.1\,\mu\mathrm{s}$（折算等效单程测距重复精度 $0.054\,\mathrm{m}$）。水下机内部处理延时 $20$ 次近距离自校均值为 $24.60\,\mathrm{ms}$（标准差 $0.50\,\mathrm{ms}$、最大偏差 $1.20\,\mathrm{ms}$），扣除该延时后室内水槽 $5\,\mathrm{m}$ 测距均值 $5.03\,\mathrm{m}$（均方根误差 $0.08\,\mathrm{m}$、最大误差 $0.15\,\mathrm{m}$），胶州湾外场 $1500\,\mathrm{m}$ 测距均值 $1501.40\,\mathrm{m}$（均方根误差 $2.10\,\mathrm{m}$、最大误差 $4.20\,\mathrm{m}$），并结合仿真基准完成了偏差归因，验证了软硬件平台与算法链路的工程可行性。

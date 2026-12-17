@@ -85,13 +85,13 @@
 \draw[sw fail] (w-buf2.east) -- (4.40,-4.35) -- (4.40,-3.10) -- (w-samp.east);
 \node[sw tag, anchor=east] at (-4.55,-4.35) {否};
 \node[sw tag, anchor=west] at (4.55,-4.35) {否};
-\node[sw tag, anchor=west] at (-2.15,-5.30) {是};
-\node[sw tag, anchor=east] at (2.15,-5.30) {是};
+\node[sw tag, anchor=south, inner sep=1pt] at (-1.50,-5.26) {是};
+\node[sw tag, anchor=south, inner sep=1pt] at (1.50,-5.26) {是};
 % 同步超时：沿左侧外侧通道下行，直接转为发送应答
 \draw[sw fail] (w-tmo.west) -- (-5.70,-8.05) -- (-5.70,-11.35) -- (w-oth.west);
 \node[sw tag, anchor=east] at (-5.80,-8.05) {否};
 % 帧类型判决的分支标注
-\node[sw tag, anchor=west] at (0.16,-9.75) {否};
+\node[sw tag, anchor=west] at (0.16,-8.60) {是};
 \node[sw tag, anchor=south] at (4.20,-10.25) {是};
 \node[sw tag, anchor=west] at (0.16,-10.80) {否};
 % 测距支链的引出标注（复用同步头获得的帧起点与时间戳）
