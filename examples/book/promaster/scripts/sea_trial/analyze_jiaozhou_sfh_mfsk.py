@@ -27,7 +27,7 @@ import matplotlib.ticker as mticker
 plt.rcParams.update({
     "font.family": "serif",
     "font.serif": ["SimSun", "Songti SC", "Noto Serif CJK SC", "DejaVu Serif"],
-    "font.size": 9,
+    "font.size": 9.5,
     "axes.linewidth": 0.6,
     "axes.unicode_minus": False,
     "mathtext.fontset": "stix",
@@ -318,7 +318,7 @@ def main():
     print(json.dumps(summary, indent=2, ensure_ascii=False))
 
     # ---------------- 图 1：典型海试接收单帧波形与时频图 ----------------
-    fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(6.0, 4.0), sharex=True, gridspec_kw={"height_ratios": [1, 1.35]})
+    fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(6.0, 4.35), sharex=False, gridspec_kw={"height_ratios": [1, 1.35], "hspace": 0.42})
     t_wave = np.arange(len(rep_frame_wave)) / FS_RX
     w_norm = rep_frame_wave / (np.max(np.abs(rep_frame_wave)) + 1e-12)
     ax1.plot(t_wave, w_norm, color="#1f4e79", lw=0.45)
@@ -326,9 +326,11 @@ def main():
     ax1.text(0.132, 0.88, "双LFM前导", ha="center", va="top", fontsize=8, color="#c0392b")
     ax1.text(0.86, 0.88, "20跳 SFH-MFSK 数据段", ha="center", va="top", fontsize=8, color="#1f4e79")
     ax1.set_ylabel("归一化幅度")
+    ax1.set_xlabel("时间 / s")
+    ax1.set_xlim(0.0, 1.464)
     ax1.set_ylim(-1.12, 1.12)
     ax1.grid(True, ls=":", lw=0.4, alpha=0.6)
-    ax1.set_title("(a) 典型实测单帧时域波形", fontsize=9)
+    ax1.text(0.5, -0.28, "(a) 典型实测单帧时域波形", transform=ax1.transAxes, ha="center", va="top", fontsize=9.5)
 
     f_stft, t_stft, Zxx = signal.stft(rep_frame_wave, fs=FS_RX, window="hann", nperseg=512, noverlap=448)
     f_mask = (f_stft >= 8500) & (f_stft <= 13500)
@@ -338,13 +340,13 @@ def main():
     ax2.set_ylabel("频率 / kHz")
     ax2.set_xlabel("时间 / s")
     ax2.set_xlim(0.0, 1.464)
-    ax2.set_title("(b) 9--13 kHz 通带时频谱（相对能量 / dB）", fontsize=9)
+    ax2.text(0.5, -0.22, "(b) 9--13 kHz 通带时频谱（相对能量 / dB）", transform=ax2.transAxes, ha="center", va="top", fontsize=9.5)
     cb = fig.colorbar(im, ax=[ax1, ax2], pad=0.02, fraction=0.028)
-    cb.set_label("相对幅度 / dB", fontsize=8)
+    cb.set_label("相对幅度 / dB", fontsize=8.5)
     save_fig(fig, "sea_trial_rx_spectrogram")
 
     # ---------------- 图 2：双 LFM 同步相关峰与 126 帧捕获稳健性 ----------------
-    fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(6.0, 4.1), gridspec_kw={"hspace": 0.54})
+    fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(6.0, 4.55), gridspec_kw={"hspace": 0.65})
     dt_ms, eu_w, ed_w, j_w = rep_sync_win
     j_max = np.max(j_w) + 1e-12
     ax1.plot(dt_ms, eu_w / j_max, color="#2980b9", lw=0.9, ls="--", label=r"上扫频 $\rho_+$")
@@ -357,30 +359,30 @@ def main():
     ax1.set_ylabel("归一化相关幅度")
     ax1.grid(True, ls=":", lw=0.4, alpha=0.6)
     ax1.legend(loc="upper right", ncol=3, fontsize=8)
-    ax1.set_title("(a) 典型实测双 LFM 匹配滤波相关峰及浅海多径结构", fontsize=9)
+    ax1.text(0.5, -0.32, "(a) 典型实测双 LFM 匹配滤波相关峰及浅海多径结构", transform=ax1.transAxes, ha="center", va="top", fontsize=9.5)
 
     idx_arr = np.arange(1, tot_frames + 1)
-    l1 = ax2.plot(idx_arr, all_psr, "o-", color="#1f4e79", ms=2.2, lw=0.7, label="同步峰中值比 (PSR)")
+    l1 = ax2.plot(idx_arr, all_psr, "o-", color="#1f4e79", ms=2.2, lw=0.7, label="同步峰中值比 PSR")
     ax2.axhline(15.0, color="#7f8c8d", ls="--", lw=0.75, label="检测门限 (PSR=15)")
     ax2.set_xlabel("实测帧序号")
-    ax2.set_ylabel("同步峰中值比 (PSR)")
+    ax2.set_ylabel("同步峰中值比 PSR")
     ax2.set_xlim(0, tot_frames + 1)
     ax2.set_ylim(0, 118)
     ax2.grid(True, ls=":", lw=0.4, alpha=0.6)
 
     ax2r = ax2.twinx()
-    l2 = ax2r.plot(idx_arr, all_snr, "s", color="#c0392b", ms=2.0, alpha=0.75, label="带内 SNR (dB)")
-    ax2r.set_ylabel("带内 SNR / dB", color="#c0392b")
+    l2 = ax2r.plot(idx_arr, all_snr, "s", color="#c0392b", ms=2.0, alpha=0.75, label="带内信噪比")
+    ax2r.set_ylabel("带内信噪比 / dB", color="#c0392b")
     ax2r.tick_params(axis="y", labelcolor="#c0392b")
     ax2r.set_ylim(8, 22)
     lines = l1 + l2
     labels = [ln.get_label() for ln in lines]
     ax2.legend(lines, labels, loc="upper right", ncol=2, fontsize=7.5)
-    ax2.set_title("(b) 连续 126 帧双 LFM 同步峰中值比与带内信噪比", fontsize=9)
+    ax2.text(0.5, -0.32, "(b) 连续 126 帧双 LFM 同步峰中值比与带内信噪比", transform=ax2.transAxes, ha="center", va="top", fontsize=9.5)
     save_fig(fig, "sea_trial_sync_multipath")
 
     # ---------------- 图 3：并行自适应 Notch 包络分离与分频段误码统计 ----------------
-    fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(6.0, 4.1), gridspec_kw={"hspace": 0.54})
+    fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(6.0, 4.55), gridspec_kw={"hspace": 0.65})
     t_traj = np.arange(rep_notch_traj.shape[1]) / FS_RX * 1000.0
     colors_ch = ["#1f4e79", "#c0392b", "#27ae60", "#8e44ad"]
     for i in range(4):
@@ -397,7 +399,7 @@ def main():
     ax1.set_ylabel("支路包络幅值")
     ax1.grid(True, ls=":", lw=0.4, alpha=0.6)
     ax1.legend(loc="upper center", ncol=4, fontsize=7.5)
-    ax1.set_title("(a) 实测帧前 4 符号四通道并行自适应 Notch 包络轨迹", fontsize=9)
+    ax1.text(0.5, -0.32, "(a) 实测帧前 4 符号四通道并行自适应 Notch 包络轨迹", transform=ax1.transAxes, ha="center", va="top", fontsize=9.5)
 
     bands = ["9 kHz", "10 kHz", "11 kHz", "12 kHz"]
     x_b = np.arange(4)
@@ -415,7 +417,7 @@ def main():
     ax2.set_ylim(0, max(ber_n_pct + ber_f_pct) * 1.28)
     ax2.grid(True, axis="y", ls=":", lw=0.4, alpha=0.6)
     ax2.legend(loc="upper left", fontsize=8)
-    ax2.set_title("(b) 四个跳频子频段实测误比特率分布（126 帧 / 10080 bit）", fontsize=9)
+    ax2.text(0.5, -0.26, "(b) 四个跳频子频段实测误比特率分布（126 帧 / 10080 bit）", transform=ax2.transAxes, ha="center", va="top", fontsize=9.5)
     save_fig(fig, "sea_trial_notch_ber")
 
 

@@ -35,7 +35,7 @@ import matplotlib.ticker as mticker
 plt.rcParams.update({
     "font.family": "serif",
     "font.serif": ["SimSun", "Songti SC", "Noto Serif CJK SC", "DejaVu Serif"],
-    "font.size": 9,
+    "font.size": 9.5,
     "axes.linewidth": 0.6,
     # SimSun 不含 U+2212，负号统一交给 mathtext
     "axes.unicode_minus": False,
@@ -821,7 +821,7 @@ def fig_frame_waveform():
     for f in freqs:
         ax.axhline(f / 1e3, ls=":", color="w", linewidth=0.5, alpha=0.7)
     ax.axvline(t_pre_end, ls="--", color="w", linewidth=0.8, alpha=0.9)
-    for lab, a, b in (("双 LFM 前导 (264 ms)", 0.0, t_pre_end),
+    for lab, a, b in (("双 LFM 前导（264 ms）", 0.0, t_pre_end),
                       ("数据段：20 跳 / 40 符号（1200 ms）", t_pre_end, t_end)):
         x0, x1 = a / t_end, b / t_end
         ax.add_patch(plt.Rectangle((x0, 1.05), x1 - x0, 0.11,
@@ -834,8 +834,7 @@ def fig_frame_waveform():
     ax.set_ylim(cfg["f_lo"] / 1e3 - 0.3, cfg["f_hi"] / 1e3 + 0.3)
     ax.set_xlabel("时间 / ms", fontsize=8)
     ax.set_ylabel("频率 / kHz", fontsize=8)
-    ax.set_title("(a) 整帧时频图（白点线为跳频基准，虚线为前导与数据边界）",
-                 fontsize=8.5, pad=22)
+    ax.text(0.5, -0.32, "(a) 整帧时频图（白点线为跳频基准，虚线为前导与数据边界）", transform=ax.transAxes, ha="center", va="top", fontsize=9)
     ax.tick_params(labelsize=7.5)
 
     # (b) 前导的瞬时频率：先上扫频、再下扫频
@@ -857,7 +856,7 @@ def fig_frame_waveform():
     ax.set_ylim(8.7, 13.5)
     ax.set_xlabel("时间 / ms", fontsize=8)
     ax.set_ylabel("瞬时频率 / kHz", fontsize=8)
-    ax.set_title("(b) 前导：正负扫频双 LFM", fontsize=8.5)
+    ax.text(0.5, -0.32, "(b) 前导：正负扫频双 LFM", transform=ax.transAxes, ha="center", va="top", fontsize=9)
     ax.tick_params(labelsize=7.5)
 
     # (c) 数据段前 4 跳/8 符号放大
@@ -878,7 +877,7 @@ def fig_frame_waveform():
     ax.set_ylim(cfg["f_lo"] / 1e3 - 0.3, cfg["f_hi"] / 1e3 + 0.4)
     ax.set_xlabel("数据段内时间 / ms", fontsize=8)
     ax.set_ylabel("频率 / kHz", fontsize=8)
-    ax.set_title("(c) 数据段 4 跳/8 符号放大（粗虚线为跳边界）", fontsize=8.5)
+    ax.text(0.5, -0.32, "(c) 数据段 4 跳/8 符号放大（粗虚线为跳边界）", transform=ax.transAxes, ha="center", va="top", fontsize=9)
     ax.tick_params(labelsize=7.5)
 
     fig.savefig(os.path.join(FIGDIR, "sim_sfh_frame.pdf"))
@@ -908,7 +907,7 @@ def fig_calibration():
              label="FFT 取峰（B1）")
     ax.set_xlabel(r"$E_s/N_0$ / dB")
     ax.set_ylabel("误比特率 $P_b$")
-    ax.set_title("(a) S1 场景的解调校验", fontsize=9)
+    ax.text(0.5, -0.25, "(a) S1 场景的解调校验", transform=ax.transAxes, ha="center", va="top", fontsize=9)
     ax.set_ylim(1e-4, 0.8)
     ax.legend(fontsize=7.0, loc="lower left")
     _log_axis(ax)
@@ -933,7 +932,7 @@ def fig_calibration():
                     label="其余支路" if (b == 1 and esn0_db == 18.0) else None)
     ax.set_xlabel("符号内样点序号 $k$")
     ax.set_ylabel(r"支路包络 $H_i(k)$")
-    ax.set_title("(b) 权值收敛与支路分辨", fontsize=9)
+    ax.text(0.5, -0.25, "(b) 权值收敛与支路分辨", transform=ax.transAxes, ha="center", va="top", fontsize=9)
     ax.set_xlim(0, n_show)
     ax.set_ylim(0, 1.65)
     ax.legend(fontsize=7.0, loc="upper left", ncol=1)
@@ -962,7 +961,7 @@ def fig_channel():
                  color=c, label=lb)
     ax.set_xlabel(r"$E_s/N_0$ / dB")
     ax.set_ylabel("误比特率 $P_b$")
-    ax.set_title("(a) 四级场景逐级叠加", fontsize=9)
+    ax.text(0.5, -0.25, "(a) 四级场景逐级叠加", transform=ax.transAxes, ha="center", va="top", fontsize=9)
     ax.set_ylim(1e-4, 0.8)
     ax.legend(fontsize=7.5, loc="lower left")
     _log_axis(ax)
@@ -990,7 +989,7 @@ def fig_channel():
                                             linewidth=0.6))
     ax.set_xlabel("残余频偏 / Hz")
     ax.set_ylabel("正确支路能量占比")
-    ax.set_title("(b) 频偏引起的支路泄漏", fontsize=9)
+    ax.text(0.5, -0.25, "(b) 频偏引起的支路泄漏", transform=ax.transAxes, ha="center", va="top", fontsize=9)
     ax.set_ylim(0, 1.02)
     fig.tight_layout(pad=0.4)
     fig.savefig(os.path.join(FIGDIR, "sim_sfh_channel.pdf"))
@@ -1032,7 +1031,7 @@ def fig_jamming():
              label="固定载频（B3）")
     ax.set_xlabel("干信比 JSR / dB")
     ax.set_ylabel("误比特率 $P_b$")
-    ax.set_title("(a) 误比特率", fontsize=9)
+    ax.text(0.5, -0.25, "(a) 误比特率", transform=ax.transAxes, ha="center", va="top", fontsize=9)
     ax.legend(fontsize=7.5, loc="lower right")
     ax.set_ylim(1e-3, 1.0)
     _log_axis(ax)
@@ -1043,7 +1042,7 @@ def fig_jamming():
     ax.plot(jsr, [x["pframe"] for x in fix], "s--", color=C_B1, label="固定载频（B3）")
     ax.set_xlabel("干信比 JSR / dB")
     ax.set_ylabel(r"完整帧成功率 $P_{\mathrm{frame}}$")
-    ax.set_title("(b) 完整帧成功率", fontsize=9)
+    ax.text(0.5, -0.25, "(b) 完整帧成功率", transform=ax.transAxes, ha="center", va="top", fontsize=9)
     ax.set_ylim(-0.03, 1.03)
     ax.legend(fontsize=7.5, loc="upper right")
     fig.tight_layout(pad=0.4)
@@ -1076,7 +1075,7 @@ def fig_ablation():
              label="B2 单段前导")
     ax.set_xlabel(r"$E_s/N_0$ / dB", fontsize=8)
     ax.set_ylabel("误比特率 $P_b$", fontsize=8)
-    ax.set_title("(a) 误比特率消融", fontsize=8.5)
+    ax.text(0.5, -0.28, "(a) 误比特率消融", transform=ax.transAxes, ha="center", va="top", fontsize=9)
     ax.set_ylim(1e-4, 0.8)
     ax.legend(fontsize=6.2, loc="lower left")
     ax.tick_params(labelsize=7.5)
@@ -1089,7 +1088,7 @@ def fig_ablation():
             label="单段上扫频（B2）")
     ax.set_xlabel(r"$E_s/N_0$ / dB", fontsize=8)
     ax.set_ylabel(r"同步成功率 $P_{\mathrm{syn}}$", fontsize=8)
-    ax.set_title("(b) 同步成功率", fontsize=8.5)
+    ax.text(0.5, -0.28, "(b) 同步成功率", transform=ax.transAxes, ha="center", va="top", fontsize=9)
     ax.set_ylim(-0.03, 1.03)
     ax.legend(fontsize=6.2, loc="lower right")
     ax.tick_params(labelsize=7.5)
@@ -1101,7 +1100,7 @@ def fig_ablation():
     ax.plot(esn0, [x["pframe"] for x in b2], "d-.", color=C_B2, label="B2 单段前导")
     ax.set_xlabel(r"$E_s/N_0$ / dB", fontsize=8)
     ax.set_ylabel(r"完整帧成功率 $P_{\mathrm{frame}}$", fontsize=8)
-    ax.set_title("(c) 完整帧成功率", fontsize=8.5)
+    ax.text(0.5, -0.28, "(c) 完整帧成功率", transform=ax.transAxes, ha="center", va="top", fontsize=9)
     ax.set_ylim(-0.03, 1.03)
     ax.legend(fontsize=6.2, loc="upper left")
     ax.tick_params(labelsize=7.5)
@@ -1161,7 +1160,7 @@ def fig_notch():
     ax.set_xlim(seg_lim)
     ax.set_xlabel("时间 / ms", fontsize=8)
     ax.set_ylabel("幅度", fontsize=8)
-    ax.set_title(r"(a) 时域（$E_s/N_0=%g$ dB）" % esn0_db, fontsize=8.5)
+    ax.text(0.5, -0.28, r"(a) 时域（$E_s/N_0=%g$ dB）" % esn0_db, transform=ax.transAxes, ha="center", va="top", fontsize=9)
     ax.legend(fontsize=6.2, ncol=3, loc="lower center")
     ax.tick_params(labelsize=7.5)
 
@@ -1180,7 +1179,7 @@ def fig_notch():
     ax.set_yticks([-80, -60, -40, -20, 0])
     ax.set_xlabel("频率 / kHz", fontsize=8)
     ax.set_ylabel("幅度 / dB", fontsize=8)
-    ax.set_title("(b) 频域：四路子频点的保留", fontsize=8.5)
+    ax.text(0.5, -0.28, "(b) 频域：四路子频点的保留", transform=ax.transAxes, ha="center", va="top", fontsize=9)
     ax.legend(fontsize=6.2, ncol=3, loc="upper center", framealpha=0.92,
               handlelength=1.4, columnspacing=1.0, borderpad=0.3)
     ax.tick_params(labelsize=7.5)
@@ -1197,7 +1196,7 @@ def fig_notch():
     ax.set_ylim(0, 1.95)
     ax.set_xlabel("时间 / ms", fontsize=8)
     ax.set_ylabel(r"支路包络 $H_i(k)$", fontsize=8)
-    ax.set_title("(c) 四路支路包络（阴影为发声段）", fontsize=8.5)
+    ax.text(0.5, -0.28, "(c) 四路支路包络（阴影为发声段）", transform=ax.transAxes, ha="center", va="top", fontsize=9)
     ax.legend(fontsize=6.2, ncol=2, loc="upper left", framealpha=0.92)
     ax.tick_params(labelsize=7.5)
 
@@ -1211,7 +1210,7 @@ def fig_notch():
     ax.set_xticklabels(["%g" % (f / 1e3) for f in brs], fontsize=7.5)
     ax.set_xlabel("子频点 / kHz", fontsize=8)
     ax.set_ylabel(r"$\bar H_i$", fontsize=8)
-    ax.set_title("(d) 各符号的四路判决量", fontsize=8.5)
+    ax.text(0.5, -0.28, "(d) 各符号的四路判决量", transform=ax.transAxes, ha="center", va="top", fontsize=9)
     ax.legend(fontsize=6.2, ncol=2)
     ax.tick_params(labelsize=7.5)
 

@@ -5,7 +5,7 @@
 \chapter{水下快速测距算法研究与仿真}[Fast Underwater Ranging Algorithm and Simulation]
 \label{chap04}
 
-面向深水声学释放器的高精度实时测距需求，本章针对海水声速非均匀分层引起的声线弯曲偏差及水下端低功耗、低算力制约，研究端侧解耦的水下快速声线测距算法。在构建往返测距观测模型的基础上，水下机侧依托 LFM 匹配滤波首达径检测与抛物线亚采样插值提取到达时刻并回发应答；甲板单元扣除标定后的处理延时获得单程净传播时延，基于 Snell 折射定律建立含零梯度极限的常梯度分层声线解析正演模型，并采用最大距离缩减准则精简声速剖面，进而利用分层传播时间关于初始掠射角的单调性通过二分搜索反演斜距、水平距离与初始掠射角，同时分析目标深度不确定度的传播敏感度。最后基于中国南海实测温盐深（Conductivity-Temperature-Depth, CTD）剖面数据与三类典型结构剖面开展仿真，定量评估算法收敛性、较传统方法的精度优势、甲板端解算实时性与六类误差源的独立贡献。
+面向深水声学释放器的高精度实时测距需求，本章针对海水声速非均匀分层引起的声线弯曲偏差及水下端低功耗、低算力制约，研究端侧解耦的水下快速声线测距算法。在构建往返测距观测模型的基础上，水下机侧依托 LFM 匹配滤波首达径检测与抛物线亚采样插值提取到达时刻并回发应答；甲板单元扣除标定后的处理延时获得单程净传播时延，基于 Snell 折射定律建立含零梯度极限的常梯度分层声线解析正演模型，并采用最大距离缩减准则精简声速剖面，进而利用分层传播时间关于初始掠射角的单调性通过二分搜索反演斜距、水平距离与初始掠射角，同时分析目标深度不确定度的传播敏感度。最后基于中国南海实测 CTD 剖面数据与三类典型结构剖面开展仿真，定量评估算法收敛性、较传统方法的精度优势、甲板端解算实时性与六类误差源的独立贡献。
 
 \section{声学释放器往返测距观测模型}[Round-Trip Ranging Observation Model]
 \label{sec:chap04_problem}
@@ -116,10 +116,10 @@
 
 声线正演是距离反演的基础。本节基于 Snell 定律建立常梯度分层声线解析正演模型，并引入面向快速解算的声速剖面精简方法，在控制声线追踪精度的同时压缩逐层计算开销。
 
-\subsection{基于Snell定律的常梯度分层声线正演模型}[Constant-Gradient Layered Ray Forward Model Based on Snell Law]
+\subsection{常梯度分层声线正演模型}[Constant-Gradient Layered Ray Forward Model]
 \label{sec:chap04_forward_model}
 
-海水声速由温度、盐度与静水深度共同决定，本文采用式~\eqref{eq:sound_speed} 所示经验公式将实测温盐深数据换算为声速（不同经验声速公式在同一海域下的偏差比较可参见相关文献\cite{ChenHongXiaLuLianGangHuaFengFanBinLiuNuoFangJunWeiSanZhongChangYongShengSuSuanFaDeBiJiao2005}）。离散采样获得的声速剖面记为折线列表 $S=[(s_i,d_i)]_{i=0}^{I}$，相邻采样层界面之间采用线性插值近似。
+海水声速由温度、盐度与静水深度共同决定，本文采用式~\eqref{eq:sound_speed} 所示经验公式将实测温盐深数据换算为声速（不同经验声速公式在同一海域下的偏差比较可参见文献~\onlinecite{ChenHongXiaLuLianGangHuaFengFanBinLiuNuoFangJunWeiSanZhongChangYongShengSuSuanFaDeBiJiao2005}）。离散采样获得的声速剖面记为折线列表 $S=[(s_i,d_i)]_{i=0}^{I}$，相邻采样层界面之间采用线性插值近似。
 
 对第$i$层（$i=1,\dots,I$），层厚与声速梯度分别为
 \begin{equation}
@@ -127,7 +127,7 @@
  g_i=\frac{s_i-s_{i-1}}{\Delta d_i}
 \label{eq:chap04_gradient}
 \end{equation}
-于是该层内声速为 $s(z)=s_{i-1}+g_i(z-d_{i-1})$（后文以 $s(z)$ 统一表示分层声速 $c(z)$）。层内声速随深度线性变化对应常数声速梯度，由此决定层内声线轨迹为圆弧（见引理~\ref{lem:chap04_arc}）。对于水平分层介质，Snell 定律写为
+于是该层内声速为 $s(z)=s_{i-1}+g_i(z-d_{i-1})$（为与后文常声速基准 $c$ 区分，本章分层剖面中统一以 $s(z)$ 表示深度 $z$ 处的声速）。层内声速随深度线性变化对应常数声速梯度，由此决定层内声线轨迹为圆弧（见引理~\ref{lem:chap04_arc}）。对于水平分层介质，Snell 定律写为
 \begin{equation}
  \frac{\cos\theta(z)}{s(z)}=p
 \label{eq:chap04_snell}
@@ -186,7 +186,7 @@ $q_i$即第$i$层界面处的掠射角正弦，物理上表示该处声线方向
 
 图~\ref{fig:chap04_ray_geom} 体现了式~\eqref{eq:chap04_layer} 的几何物理意义。层内声线为圆弧，相邻层界处依据 Snell 定律保持 $\cos\theta_i/s_i$ 守恒从而共切线衔接；左侧深度轴与右侧声速剖面逐层对应。图例以声速随深度递减剖面绘制，掠射角逐层增大、声线持续向下弯曲。实际测距反演问题即已知传播时间 $T(p)$ 的观测值求解未知水平慢度 $p$，其唯一反演依据将在下文证明。
 
-为考察实测海洋声速剖面对声线传播轨迹的影响，本文选取中国南海北部深水盆地实测 CTD 观测剖面（World Ocean Database 归档数据 \texttt{CTDO1111}，WOD Cast 10461116，测站位于 $19.00^\circ\mathrm{N}$、$118.51^\circ\mathrm{E}$，实测深度 $1.0$--$1979.4\,\mathrm{m}$，含 $2001$ 个经质量控制的垂向采样点、间距约 $1\,\mathrm{m}$），并依据式~\eqref{eq:sound_speed} 由温盐深观测值 $(T,S,z)$ 换算获得分层声速剖面。在工作水深端点 $z_a=10\,\mathrm{m}$ 处（$T=28.41\,^\circ\mathrm{C}$、$S=33.72\,\mathrm{PSU}$）声速为 $1540.95\,\mathrm{m/s}$，随深度降温至 $z_b=950\,\mathrm{m}$ 处（$T=4.39\,^\circ\mathrm{C}$、$S=34.52\,\mathrm{PSU}$）降至 $1482.93\,\mathrm{m/s}$，声道极小值轴位于 $1040.0\,\mathrm{m}$（$1482.50\,\mathrm{m/s}$），落在接收深度以下。按式~\eqref{eq:chap04_layer} 逐层累加得到图~\ref{fig:chap04_ray_paths}。图~\ref{fig:chap04_ray_paths}(a) 为该南海实测 CTD 剖面下同一深度差、不同初始掠射角的路径族。$\theta_0$ 由 $4^\circ$ 增至 $31^\circ$ 时，声线由贴近水平的长弧线逐步过渡为接近竖直的短弧线，海底（$1\,\mathrm{km}$）在 $0$ 至 $3.9\,\mathrm{km}$ 的水平范围内被逐条截断；加粗红色曲线为 $H=1.77\,\mathrm{km}$（对应斜距 $R=2\,\mathrm{km}$）的反演解，其 $\theta_0^{*}=24.5^\circ$。空间声线虽密集分布，到达给定接收深度的本征路径呈一一对应关系，与后文的单调性定理及二分反演条件相一致；若接收深度不受约束，同一传播时延将对应多组深度与水平距离组合，路径不再唯一确定，这也从几何上说明了声线反演须引入深度先验约束。
+为考察实测海洋声速剖面对声线传播轨迹的影响，本文选取中国南海北部深水盆地实测 CTD 观测剖面，数据源自世界海洋数据库（World Ocean Database, WOD）归档记录 \texttt{CTDO1111}（WOD Cast 10461116，测站位于 $19.00^\circ\mathrm{N}$、$118.51^\circ\mathrm{E}$，实测深度 $1.0$--$1979.4\,\mathrm{m}$，含 $2001$ 个经质量控制的垂向采样点、间距约 $1\,\mathrm{m}$），并依据式~\eqref{eq:sound_speed} 由温盐深观测值 $(T,S,z)$ 换算获得分层声速剖面。在工作水深端点 $z_a=10\,\mathrm{m}$ 处（$T=28.41\,^\circ\mathrm{C}$、$S=33.72\,\mathrm{PSU}$）声速为 $1540.95\,\mathrm{m/s}$，随深度降温至 $z_b=950\,\mathrm{m}$ 处（$T=4.39\,^\circ\mathrm{C}$、$S=34.52\,\mathrm{PSU}$）降至 $1482.93\,\mathrm{m/s}$，声道极小值轴位于 $1040.0\,\mathrm{m}$（$1482.50\,\mathrm{m/s}$），落在接收深度以下。按式~\eqref{eq:chap04_layer} 逐层累加得到图~\ref{fig:chap04_ray_paths}。图~\ref{fig:chap04_ray_paths}(a) 为该南海实测 CTD 剖面下同一深度差、不同初始掠射角的路径族。$\theta_0$ 由 $4^\circ$ 增至 $31^\circ$ 时，声线由贴近水平的长弧线逐步过渡为接近竖直的短弧线，海底（$1\,\mathrm{km}$）在 $0$ 至 $3.9\,\mathrm{km}$ 的水平范围内被逐条截断；加粗红色曲线为 $H=1.77\,\mathrm{km}$（对应斜距 $R=2\,\mathrm{km}$）的反演解，其 $\theta_0^{*}=24.5^\circ$。空间声线虽密集分布，到达给定接收深度的本征路径呈一一对应关系，与后文的单调性定理及二分反演条件相一致；若接收深度不受约束，同一传播时延将对应多组深度与水平距离组合，路径不再唯一确定，这也从几何上说明了声线反演须引入深度先验约束。
 
 图~\ref{fig:chap04_ray_paths}(b) 量化了声线弯曲形态，横轴为声线相对同深度差直线弦的前伸量 $\Delta x$。三条曲线的最大前伸量分别为 $1.2$、$9.6$ 与 $26.6\,\mathrm{m}$（对应 $R=1.0$、$1.5$、$2.0\,\mathrm{km}$），峰位均位于约 $300\,\mathrm{m}$ 深度附近并在收发两端归零。该南海实测剖面的声道极小值轴位于 $1040.0\,\mathrm{m}$（低于接收深度 $950\,\mathrm{m}$），故 $z_a$ 至 $z_b$ 区间内声速随深度总体单调减小、声线持续朝下弯曲（掠射角逐层增大，相对直线弦向深层一侧凸出），弯曲幅度随作用距离增大而累积。分析该形态须区分前伸量与路径冗余长度两个物理量。三条曲线弧长相对直线弦长的增量仅 $0.005$、$0.085$ 与 $0.27\,\mathrm{m}$，比前伸量低一个数量级以上，表明前伸量主要反映弯曲声线在横向几何形态上的偏离；以弧长除以传播时延算得的等效声速分别为 $c_{\mathrm{eff}}=1493.9$、$1494.7$ 与 $1494.3\,\mathrm{m/s}$，均低于常声速假设 $1500\,\mathrm{m/s}$ 约 $0.4\%$，导致常声速模型产生随距离近似按 $R|\Delta c|/c$ 线性增长的系统性正偏差。因此，前伸量刻画声线的几何弯曲形态，而 $c_{\mathrm{eff}}$ 主导时延折算偏差，后者才是测距误差预算中的关键物理量。
 
@@ -237,12 +237,12 @@ $q_i$即第$i$层界面处的掠射角正弦，物理上表示该处声线方向
  \end{tabularx}
 \end{table}
 
-\section{面向甲板端解算的快速迭代射线追踪测距算法}[Deck-Side Fast Iterative Ray-Tracing Ranging Algorithm]
+\section{甲板端快速射线追踪测距算法}[Fast Ray-Tracing Ranging Algorithm for Deck Unit]
 \label{sec:chap04_fast}
 
 基于前文建立的常梯度分层正演模型，本节研究面向甲板端实时解算的快速本征声线反演算法，通过二分迭代由单程净传播时延直接反解水平距离与斜距，并分析目标深度不确定度的误差传播特性。
 
-\subsection{传播时间与水平距离关于初始掠射角的单调性}[Monotonicity of Propagation Time and Horizontal Distance]
+\subsection{传播时间与水平距离单调性分析}[Monotonicity of Travel Time and Horizontal Range]
 \label{sec:chap04_monotone}
 
 \begin{lemma}[（弯曲方向）]
@@ -297,7 +297,7 @@ $q_i$即第$i$层界面处的掠射角正弦，物理上表示该处声线方向
 
 图~\ref{fig:chap04_monotone} 同时体现了两项工程规律。曲线在 $\theta_0$ 接近 $\pi/2$ 时斜率趋于零，时延对角度的灵敏度退化，因此二分上界取 $\pi/2-\epsilon_\theta$ 以避开奇异点；在同一初始掠射角 $\theta_0$ 下常声速直线路径的水平位移大于下弯的南海实测 CTD 剖面，而在相同观测时延 $T$ 下，由于该南海剖面在 $10$--$950\,\mathrm{m}$ 内的等效声速（约 $1494.7\,\mathrm{m/s}$）低于预设常声速 $1500\,\mathrm{m/s}$，忽略剖面分层而直接按常声速换算反而会系统性高估距离，且偏差随作用距离增加而累积。本节各算例的几何条件统一取 $z_a=10\,\mathrm{m}$、$z_b=950\,\mathrm{m}$。
 
-\subsection{基于二分搜索的本征声线快速反演与斜距解算流程}[Bisection-Based Fast Inversion and Slant-Range Solving Procedure]
+\subsection{基于二分搜索的本征声线反演}[Eigenray Inversion Based on Bisection Search]
 \label{sec:chap04_bisect}
 
 记时间残差 $e(\theta_0)=T(\theta_0)-\hat{\tau}_{\mathrm{prop}}$。由定理~\ref{thm:chap04_monotone}，$e(\theta_0)$ 在 $[\theta_c,\pi/2)$ 上严格单调递减。取初始搜索区间 $\theta_{\mathrm{L}}^{(0)}=\theta_c$、$\theta_{\mathrm{U}}^{(0)}=\pi/2-\epsilon_\theta$（$\epsilon_\theta$ 为防止 $\theta_0\to\pi/2$ 时 $p\to0$ 引起数值奇异的微小余量），二分迭代更新格式为
@@ -348,6 +348,7 @@ $q_i$即第$i$层界面处的掠射角正弦，物理上表示该处声线方向
 图~\ref{fig:chap04_flow} 给出了甲板端声线反演的完整控制流程，主链依次完成输入校验、分层离散、可解性判定、二分迭代、距离合成与结果输出；图中将不可解设为独立异常出口且不回退至常声速近似，以便上层协议识别观测时延越界状态；二分未收敛时则沿右侧回路继续迭代直至满足容差或达到迭代上限。综合正演建模与二分反演流程，快速声线测距反演的完整步骤如算法~\ref{alg:chap04_range} 所示。算法将可解性判定置于二分循环之前，可防止越界输入下二分收敛到无物理意义的区间端点值。算法~\ref{alg:chap04_range} 第 5--6 行以 $\theta_c=\arccos(s_0/\max_i s_i)$ 作为下界，对应坐底声学释放器（$z_b>z_a$）在最大声速位于海面或海底时的常规无转向点直达工况；若中层存在局地声速极大值跃层，下界相应取可直达目标深度的首达径分支临界角，与定理~\ref{thm:chap04_monotone} 的单调区间保持一致。
 
 \begin{algorithm}[htbp]
+ \wuhao
  \SetKwInOut{KwIn}{输入}
  \SetKwInOut{KwOut}{输出}
  \SetKwFor{For}{对于}{执行}{结束}
@@ -384,7 +385,7 @@ $q_i$即第$i$层界面处的掠射角正弦，物理上表示该处声线方向
 
 \FloatBarrier
 
-\subsection{目标深度不确定度对斜距与水平距离的敏感度}[Sensitivity of Slant and Horizontal Distance to Target-Depth Uncertainty]
+\subsection{目标深度不确定度敏感性分析}[Sensitivity Analysis of Target-Depth Uncertainty]
 \label{sec:chap04_sens}
 
 为考察深度误差对距离输出的影响，对式~\eqref{eq:chap04_R}求$z_b$的偏导。注意$H^{*}$本身依赖于$z_b$（因为二分的目标时延对应的是从$z_a$到$z_b$的传播，改变$z_b$会改变正演时延的值域与解），故
@@ -425,7 +426,7 @@ $q_i$即第$i$层界面处的掠射角正弦，物理上表示该处声线方向
 
 R1 用于校核正演与反演链路本身的计算一致性。取常声速剖面（$c_0=1500\,\mathrm{m/s}$）、$R=2\,\mathrm{km}$，将双程理论时延 $2R/c_0=4000/1500\approx2.667\,\mathrm{s}$ 折半作为单程输入，反演结果为 $2000.003\,\mathrm{m}$，与真值偏差仅 $2.7\times10^{-3}\,\mathrm{m}$，残差完全来源于二分终止容差 $\varepsilon_t$。该校核不涉及剖面简化与检测误差，确认了正反演公式符号、角度定义及数值求解链路的正确性。
 
-\subsection{典型剖面下的声线轨迹与收敛性验证}[Ray Trajectories and Convergence Under Typical Profiles]
+\subsection{典型剖面声线轨迹与收敛验证}[Ray Trajectories and Convergence under Typical Profiles]
 \label{sec:chap04_traj}
 
 工程海域的声速剖面形态各异，上述南海实测 CTD 剖面的声道轴位于 $1040\,\mathrm{m}$ 以下，算法的有效性不能只在单一渐近负梯度剖面上检验。为此，本小节额外构造正梯度、负梯度与区间内含声道轴的三类典型结构剖面。正梯度剖面声速随深度递增，声线持续朝上弯曲；负梯度剖面声速随深度递减，声线持续朝下弯曲；深海声道剖面的声速极小值轴落在 $z_a$ 至 $z_b$ 区间内，声线越过轴面后弯曲方向反转、向轴面汇聚。三者的声速结构与 $H=2\,\mathrm{km}$ 时相对直线弦的前伸量如图~\ref{fig:chap04_typical}所示。
@@ -485,15 +486,16 @@ B0 与 B2 之差反映声线修正的整体收益，B2 与 B3 之差反映剖面
 \begin{table}[htbp]
  \caption{南海实测 CTD 剖面下四组测距基线的精度对比}
  \label{tab:chap04_baseline_summary}
- \vspace{0.5em}\centering\wuhao
+ \vspace{0.3em}\hfill{\wuhao 单位：m}\par\vspace{2pt}
+ \centering\wuhao
  \begin{tabularx}{\linewidth}{@{}l c c c X@{}}
  \toprule[1.5pt]
- 编号 & 全局 RMSE/m & 最大 RMSE/m & 最大相对误差 & 说明\\
+ 编号 & 全局 RMSE & 最大 RMSE & 最大相对误差/\% & 说明\\
  \midrule[1pt]
- B0 常声速模型 & 11.8 & 31.8 & 31.8\% & 纯系统正偏差，不作修正\\
- B1 等效声速修正 & 1.56 & 4.72 & 4.71\% & 单标量修正，距离近端误差大\\
- B2 简化剖面 + 二分 & 0.119 & 0.379 & 0.38\% & 本文方法，$I_s=30$\\
- B3 全分层 + 二分 & 0.101 & 0.324 & 0.32\% & 精度上界参照\\
+ B0 常声速模型 & 11.8 & 31.8 & 31.8 & 纯系统正偏差，不作修正\\
+ B1 等效声速修正 & 1.56 & 4.72 & 4.71 & 单标量修正，距离近端误差大\\
+ B2 简化剖面 + 二分 & 0.119 & 0.379 & 0.38 & 本文方法，$I_s=30$\\
+ B3 全分层 + 二分 & 0.101 & 0.324 & 0.32 & 精度上界参照\\
  \bottomrule[1.5pt]
  \end{tabularx}
 \end{table}
@@ -502,7 +504,7 @@ B0 与 B2 之差反映声线修正的整体收益，B2 与 B3 之差反映剖面
 
 \FloatBarrier
 
-\subsection{算法计算复杂度与甲板端单次解算实时性}[Computational Complexity and Deck-Side Realtime Performance]
+\subsection{计算复杂度与单次解算实时性}[Computational Complexity and Single-Shot Real-Time Performance]
 \label{sec:chap04_realtime}
 
 前述 $O(\log_2[(\pi/2-\theta_c)/\varepsilon_\theta])$ 仅反映了计算复杂度的渐近量级，工程实现中尚需进一步量化常数因子及剖面层数 $I_s$ 与搜索精度间的折中关系。由正演传播时间对初始掠射角的单调微商关系，可将时延容差 $\varepsilon_t$ 折算为等效角度分辨率：

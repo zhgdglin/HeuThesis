@@ -2,12 +2,12 @@
 %! TEX root = ../main.tex
 %! TEX encoding = utf-8
 
-\chapter{SFH-MFSK水声通信算法与仿真}[SFH-MFSK Underwater Acoustic Communication Algorithm and Simulation]
+\chapter{慢跳频多进制水声通信算法与仿真}[Slow Frequency-Hopping M-ary Underwater Acoustic Communication Algorithm and Simulation]
 \label{chap03}
 
-深水声学释放器的遥控链路同时受窄通带、多径扩展、多普勒时缩、局部窄带干扰与嵌入式低功耗约束。针对上述信道与硬件边界，本章围绕慢跳频多进制频移键控（Slow Frequency-Hopping M-ary Frequency-Shift Keying, SFH-MFSK）开展水声遥控通信算法设计与仿真研究。本章建立 SFH-MFSK 系统的物理与数学模型，明确窄带频点间隔与慢跳频时序组织；采用 $m$ 序列、非连续型 Lempel--Greenberger（L-G）抽头模型及改进随机平移替代法构造宽间隔跳频图案；结合前文确立的共用帧结构，设计基于正负扫频双 LFM 前导联合定时的帧同步方法，以及兼顾数字解跳与符号判决的并行自适应陷波（Notch）滤波器非相干解调器；并通过四级递进信道仿真与消融对照，定量评估各模块的误码性能、同步捕获能力与抗干扰收益，为嵌入式实现提供理论依据。
+深水声学释放器的遥控链路同时受窄通带、多径扩展、多普勒时缩、局部窄带干扰与嵌入式低功耗约束。针对上述信道与硬件边界，本章围绕 SFH-MFSK 体制开展水声遥控通信算法设计与仿真研究。本章建立 SFH-MFSK 系统的物理与数学模型，明确窄带频点间隔与慢跳频时序组织；采用 $m$ 序列、非连续型 Lempel--Greenberger（L-G）抽头模型及改进随机平移替代法构造宽间隔跳频图案；结合前文确立的共用帧结构，设计基于正负扫频双 LFM 前导联合定时的帧同步方法，以及兼顾数字解跳与符号判决的并行自适应 Notch 滤波器非相干解调器；并通过四级递进信道仿真与消融对照，定量评估各模块的误码性能、同步捕获能力与抗干扰收益，为嵌入式实现提供理论依据。
 
-\section{SFH-MFSK通信系统模型}[SFH-MFSK Communication System Model]
+\section{慢跳频通信系统模型}[Slow Frequency-Hopping Communication System Model]
 
 跳频通信依据预定伪随机序列在多个离散载频间切换传输，可分散单一频段持续干扰或频率选择性衰落对整帧数据的冲击\cite{LiuChuanQingJiZhongTiaoPinTongXinJiShuXingNengFenXi2006}，其性能同时受跳频图案间隔、驻留时间及定时精度的制约\cite{JinPengChaiFenTiaoPinTongXinXiTongGuanJianJiShuJiXingNengYanJiu2023}。面向声学释放器短指令与低功耗遥控需求，本节结合共用帧结构，建立 SFH-MFSK 通信系统的物理与数学模型，并确定窄通带条件下的频点与时隙参数规划。
 
@@ -62,7 +62,7 @@
 \begin{equation}
  r(t)=\sum_{\ell=1}^{L}\alpha_{\ell}(t)
  \tilde{s}\!\left(t-\tau_{\ell}(t)\right)
- e^{j2\pi\nu_{\ell}(t)t}
+ \mathrm{e}^{\mathrm{j}2\pi\nu_{\ell}(t)t}
  +n(t)+J(t)
 \label{eq:chap03_hopping_channel}
 \end{equation}
@@ -194,14 +194,14 @@
  \label{fig:chap03_wide_gap_tf}
 \end{figure}
 
-\subsection{基于\texorpdfstring{$m$}{m}序列的宽间隔序列生成与符号映射}
+\subsection{基于\texorpdfstring{$m$}{m}序列的宽间隔跳频生成}
 
 设 $n$ 级线性反馈移位寄存器产生周期为 $q$ 的 $m$ 序列，寄存器状态为 $(a_{n-1},\ldots,a_0)$。采用非连续型 L-G 抽头模型从中选取 $r$ 个非相邻抽头，并以抽头选择向量 $\boldsymbol{u}=(u_{r-1},\ldots,u_0)$ 区分不同序列，则第 $l$ 跳的有限域频隙序列为
 \begin{equation}
  s_{\boldsymbol{u}}(l)=\sum_{j=0}^{r-1}p^j\bigl(a_{\ell_j}(l)\oplus u_j\bigr)
 \label{eq:chap03_prn_hopping}
 \end{equation}
-其中 $p$ 为有限域（Galois Field, GF）$GF(p)$ 的特征，$\ell_j$ 为非连续抽头位置，$\oplus$ 表示模 2 加。随后实施改进随机平移替代处理，其频隙划分如图~\ref{fig:chap03_rsr_principle}(a) 所示。算法依次检查相邻频隙间隔是否达到预设门限 $d$，满足时保持原值，不足时按文献规定的确定性替代规则将落入“窄点”区域的候选频隙平移至宽间隔可选区\cite{FengJianLiYiLeiGaiJinDeSuiJiPingYiTiDaiFaGouZaoDeKuanJianGeTiaoPinXuLie2013}。工程实现时固化寄存器阶数、本原多项式、初态及替代规则，以保证收发双方生成完全一致的序列。
+其中 $p$ 为有限域（Galois Field, GF）$\mathrm{GF}(p)$ 的特征，$\ell_j$ 为非连续抽头位置，$\oplus$ 表示模 2 加。随后实施改进随机平移替代处理，其频隙划分如图~\ref{fig:chap03_rsr_principle}(a) 所示。算法依次检查相邻频隙间隔是否达到预设门限 $d$，满足时保持原值，不足时按文献规定的确定性替代规则将落入“窄点”区域的候选频隙平移至宽间隔可选区\cite{FengJianLiYiLeiGaiJinDeSuiJiPingYiTiDaiFaGouZaoDeKuanJianGeTiaoPinXuLie2013}。工程实现时固化寄存器阶数、本原多项式、初态及替代规则，以保证收发双方生成完全一致的序列。
 
 经宽间隔处理后的有限域符号记为 $\tilde{s}_{\boldsymbol{u}}(l)$，通过确定性映射 $\mathcal{M}(\cdot)$ 映射至可用频点表索引：
 \begin{equation}
@@ -258,7 +258,7 @@
 \quad 0\leq t<T_p
 \label{eq:chap03_lfm_preamble}
 \end{equation}
-其中 $A_p$ 为同步头幅度，$f_{p,+}=9\,\mathrm{kHz}$ 与 $f_{p,-}=13\,\mathrm{kHz}$ 分别为上、下扫频的起始频率，$K_p=B_p/T_p$ 为线性调频率，$T_p$ 为单个 LFM 脉冲持续时间，$\phi_p$ 为初始相位。两个脉冲之间设置保护间隔 $T_{gp}$，前后段起始时刻间隔记为 $D_{\mathrm{pre}}=T_p+T_{gp}$。该信号匹配滤波输出的时间分辨率与时宽带宽积分别为
+其中 $A_p$ 为同步头幅度，$f_{p,+}=9\,\mathrm{kHz}$ 与 $f_{p,-}=13\,\mathrm{kHz}$ 分别为上、下扫频的起始频率，$K_p=B_p/T_p$ 为线性调频率，$T_p$ 为单个 LFM 脉冲持续时间，$\phi_p$ 为初始相位。两个脉冲之间设置保护间隔 $T_{\mathrm{gp}}$，前后段起始时刻间隔记为 $D_{\mathrm{pre}}=T_p+T_{\mathrm{gp}}$。该信号匹配滤波输出的时间分辨率与时宽带宽积分别为
 \begin{equation}
  \tau_c\approx\frac{1}{B_p},\qquad D=B_pT_p,\qquad G_p=10\lg D
 \label{eq:chap03_lfm_resolution}
@@ -276,7 +276,7 @@
  \label{fig:chap03_frame_preamble_timing}
 \end{figure}
 
-图中前导由上扫频 LFM、下扫频 LFM 及保护间隔构成（总长 $2(T_p+T_{gp})=264\,\mathrm{ms}$），紧随其后直接传输 20 跳数据段。长期值守期间由硬件休眠唤醒电路监听 $1\,\mathrm{s}$、$13\,\mathrm{kHz}$ 的固定频率唤醒信号，微控制器无需在待机阶段持续运行数字检测；进入连续采样后，接收机并行将输入采样数据与本地上、下扫频参考模板 $p_+(n),p_-(n)$ 求滑动相关：
+图中前导由上扫频 LFM、下扫频 LFM 及保护间隔构成（总长 $2(T_p+T_{\mathrm{gp}})=264\,\mathrm{ms}$），紧随其后直接传输 20 跳数据段。长期值守期间由硬件休眠唤醒电路监听 $1\,\mathrm{s}$、$13\,\mathrm{kHz}$ 的固定频率唤醒信号，微控制器无需在待机阶段持续运行数字检测；进入连续采样后，接收机并行将输入采样数据与本地上、下扫频参考模板 $p_+(n),p_-(n)$ 求滑动相关：
 \begin{equation}
  \Lambda_{\pm}(\tau)=\sum_{n=0}^{N_p-1}r(n+\tau)p_{\pm}^*(n)
 \label{eq:chap03_corr}
@@ -286,7 +286,7 @@
  \rho_{\pm}(\tau)=\frac{|\Lambda_{\pm}(\tau)|^2}{\sigma_n^2\sum_{n=0}^{N_p-1}|p_{\pm}(n)|^2}
 \label{eq:chap03_norm_corr}
 \end{equation}
-从而使检测门限仅由虚警概率指标确定而对输入信号幅度保持不变性，避免前端可变增益分档改变不同档位下的等效虚警率。考虑到前后段起始间隔固定为 $D_{\mathrm{pre}}=T_p+T_{gp}$，构造周期对齐联合检测统计量 $\rho_{\mathrm{joint}}(\tau)=\rho_+(\tau)+\rho_-(\tau+D_{\mathrm{pre}})$，并沿用与往返测距一致的首达径判据锁定粗帧起点：
+从而使检测门限仅由虚警概率指标确定而对输入信号幅度保持不变性，避免前端可变增益分档改变不同档位下的等效虚警率。考虑到前后段起始间隔固定为 $D_{\mathrm{pre}}=T_p+T_{\mathrm{gp}}$，构造周期对齐联合检测统计量 $\rho_{\mathrm{joint}}(\tau)=\rho_+(\tau)+\rho_-(\tau+D_{\mathrm{pre}})$，并沿用与往返测距一致的首达径判据锁定粗帧起点：
 \begin{equation}
  \hat\tau_c=\min\left\{\tau:\rho_{\mathrm{joint}}(\tau)>\gamma_{\Lambda,2},\ \rho_{\mathrm{joint}}(\tau)\ge\rho_{\mathrm{joint}}(\tau'),\ \forall\,\tau'\in(\tau-T_g,\tau)\right\}
 \label{eq:chap03_first_arrival}
@@ -295,7 +295,7 @@
 
 确定帧起点 $\hat\tau$ 后，系统依托前文构造的固定初态宽间隔伪随机跳频序列直接启动数据段解码，跳过了以往跳频系统所需的二维滑动搜索（复杂度 $O(N_f L_{\mathrm{seq}})$\cite{WangDingTiaoPinTongXinXiTongZhongTongBuJiShuDeYanJiuYuFangZhenFenXi2014,SunHuiXianShuangTongDaoTiaoPinTongXinXiTongTongBuBuHuoFangFa2019}）以及同步字段核验环节。同步转入帧内开环网格保持阶段，数据段第 $l$ 跳（$l=0,1,\ldots,N_d/n_s-1$）的起始时刻由网格直接递推：
 \begin{equation}
- t_l=\hat\tau+2(T_p+T_{gp})+l T_h
+ t_l=\hat\tau+2(T_p+T_{\mathrm{gp}})+l T_h
 \label{eq:chap03_slot_grid}
 \end{equation}
 其中跳内各符号边界由所在跳起点按 $T_s$ 顺次细分给出。帧内不再闭环跟踪，仅在每个跳边界按式~\eqref{eq:chap03_branch_freq} 重配支路参考频率并按符号周期执行能量积累。开环保持在整个帧长内不发生跳错位的成立条件为
@@ -321,7 +321,7 @@
  前导扫频体制 & — & 先上扫频后下扫频 & $9\to 13\,\mathrm{kHz}$ 与 $13\to 9\,\mathrm{kHz}$ 唯一区分前后段 \\
  LFM 时宽 & $T_p$ & $128\,\mathrm{ms}$ & 与 $B_p$ 共同决定 $27.1\,\mathrm{dB}$ 处理增益 \\
  LFM 带宽 & $B_p$ & $4\,\mathrm{kHz}$ & 覆盖 $9$--$13\,\mathrm{kHz}$ 接收通带 \\
- 前导间保护间隔 & $T_{gp}$ & $4\,\mathrm{ms}$ & 隔离上/下扫频与数据段，总前导长 $264\,\mathrm{ms}$ \\
+ 前导间保护间隔 & $T_{\mathrm{gp}}$ & $4\,\mathrm{ms}$ & 隔离上/下扫频与数据段，总前导长 $264\,\mathrm{ms}$ \\
  噪声估计空闲段 & $T_{\mathrm{idle}}$ & $128\,\mathrm{ms}$ & 用于唤醒后噪声方差 $\sigma_n^2$ 估计 \\
  联合相关门限系数 & $\gamma_{\Lambda,2}$ & $180$ & 按纯噪声零虚警基准整定（单段对比基准 $150$） \\
  保护间隔（定时） & $T_g$ & $1\,\mathrm{ms}$ & 抑制多径前峰误锁（符号保护间隔另取 $10\,\mathrm{ms}$） \\
@@ -443,7 +443,7 @@ i^{*}, & \max_i\bar H_i>\gamma_H,\\
  \label{fig:chap03_frame_waveform}
 \end{figure}
 
-图~\ref{fig:chap03_frame_waveform}(a) 给出了无噪基准下整帧的时频分布。前导段呈现先上扫频、后下扫频两条斜率相反的线性调频扫描轨迹；紧接其后的数据段分布在 $\{9,10,11,12\}\,\mathrm{kHz}$ 四个跳频基准频段（白色点线所示）及其 $M=4$ 个子频点上，各符号依据携带比特经 Gray 映射偏移 $m_k\Delta f$。图~\ref{fig:chap03_frame_waveform}(b) 展示了 $T_p=128\,\mathrm{ms}$、$9\to 13\,\mathrm{kHz}$ 上扫频与 $13\to 9\,\mathrm{kHz}$ 下扫频双 LFM 前导的瞬时频率轨迹，二者以 $T_{gp}=4\,\mathrm{ms}$ 间隔隔离；图~\ref{fig:chap03_frame_waveform}(c) 局部放大了数据段前 $4$ 跳，体现每 $60\,\mathrm{ms}$ 一跳内含两个 $30\,\mathrm{ms}$ 符号、相邻跳间隔受宽间隔序列保护的慢跳频时频格局。
+图~\ref{fig:chap03_frame_waveform}(a) 给出了无噪基准下整帧的时频分布。前导段呈现先上扫频、后下扫频两条斜率相反的线性调频扫描轨迹；紧接其后的数据段分布在 $\{9,10,11,12\}\,\mathrm{kHz}$ 四个跳频基准频段（白色点线所示）及其 $M=4$ 个子频点上，各符号依据携带比特经 Gray 映射偏移 $m_k\Delta f$。图~\ref{fig:chap03_frame_waveform}(b) 展示了 $T_p=128\,\mathrm{ms}$、$9\to 13\,\mathrm{kHz}$ 上扫频与 $13\to 9\,\mathrm{kHz}$ 下扫频双 LFM 前导的瞬时频率轨迹，二者以 $T_{\mathrm{gp}}=4\,\mathrm{ms}$ 间隔隔离；图~\ref{fig:chap03_frame_waveform}(c) 局部放大了数据段前 $4$ 跳，体现每 $60\,\mathrm{ms}$ 一跳内含两个 $30\,\mathrm{ms}$ 符号、相邻跳间隔受宽间隔序列保护的慢跳频时频格局。
 
 上述发射波形 $s(t)$ 依次经过 S1--S4 四级递进信道与干扰场景生成接收信号 $r(t)$，每一级仅在前一级基础上叠加单一物理效应，以确保性能退化归因明确。S1 为理想加性高斯白噪声信道，用于与式~\eqref{eq:mfsk_ser} 的非相干 MFSK 理论曲线交叉校准。S2 在 S1 基础上引入三径反射信道，其最大时延扩展 $\tau_{\max}=3.5\,\mathrm{ms}$ 对应的相干带宽 $B_c\approx 286\,\mathrm{Hz}$（式~\eqref{eq:coherence_bw}），与子频点间隔同量级，用以检验强频率选择性衰落与多峰条件下首达径判决的稳健性。S3 在 S2 基础上叠加由径向相对运动引起的时间伸缩（$\eta=1+v/c$），重点检验在不采用额外时缩补偿的开环网格保持条件下，多普勒引起的微弱频移与帧内累积定时偏移对解调性能的实际影响。S4 在 S3 基础上进一步施加占据 $11\,\mathrm{kHz}$ 处 $1\,\mathrm{kHz}$ 宽的固定窄带干扰，按干信比（Jam-to-Signal Ratio, JSR）$\mathrm{JSR}=10\lg(P_J/P_s)$ 扫参，以评估跳频图案的频率分集抗干扰增益。所有场景均以每符号能量与噪声功率谱密度之比 $E_s/N_0$（dB）作为统一信噪比指标。
 

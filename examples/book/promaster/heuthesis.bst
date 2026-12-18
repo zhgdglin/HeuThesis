@@ -2011,9 +2011,11 @@ FUNCTION {format.entry.type.id}
       control.entry.medium.id
         { entrymediumid empty$
             { medium empty$
-                { entry.has.url.or.doi
-                  type$ "online" = or
+                { type$ "online" =
                   type$ "webpage" = or
+                  entry.type.id "EB" = or
+                  entry.type.id "DB" = or
+                  entry.type.id "CP" = or
                     { "/OL" * }
                     'skip$
                   if$
@@ -3096,12 +3098,6 @@ FUNCTION {link.close}
 
 FUNCTION {article.journal}
 { "J" set.entry.type.id
-  volume empty$ number empty$ and entry.url empty$ not and
-  date field.or.null text.length$ #9 > and
-  entry.type.id "J" = and
-    { #1 'require.url := }
-    'skip$
-  if$
   output.bibitem
   format.authors output
   control.article.title
@@ -3130,10 +3126,6 @@ FUNCTION {article.journal}
     }
   if$
   link.close
-  "" set.punct
-  format.urldate output
-  format.url output
-  format.doi output
   new.block
   format.note output
   fin.entry
@@ -3154,10 +3146,6 @@ FUNCTION {archive}
   format.pages output
   "" set.punct
   format.creation.modification.date output
-  "" set.punct
-  format.urldate output
-  format.url output
-  format.doi output
   new.block
   format.note output
   fin.entry
@@ -3178,10 +3166,6 @@ FUNCTION {book}
   format.date output
   bbl.pages.colon set.punct
   format.pages output
-  "" set.punct
-  format.urldate output
-  format.url output
-  format.doi output
   new.block
   format.note output
   fin.entry
@@ -3201,10 +3185,6 @@ FUNCTION {dataset}
   publisher "publisher" output.check
   "" set.punct
   format.creation.modification.date output
-  "" set.punct
-  format.urldate output
-  format.url output
-  format.doi output
   new.block
   format.note output
   fin.entry
@@ -3287,10 +3267,6 @@ FUNCTION {incollection}
   format.date output
   bbl.pages.colon set.punct
   format.pages output
-  "" set.punct
-  format.urldate output
-  format.url output
-  format.doi output
   new.block
   format.note output
   fin.entry
@@ -3319,10 +3295,6 @@ FUNCTION {inproceedings}
   format.date output
   bbl.pages.colon set.punct
   format.pages output
-  "" set.punct
-  format.urldate output
-  format.url output
-  format.doi output
   new.block
   format.note output
   fin.entry
@@ -3345,10 +3317,6 @@ FUNCTION {patent}
   if$
   new.block
   format.full.date "year" output.check
-  "" set.punct
-  format.urldate output
-  format.url output
-  format.doi output
   new.block
   format.note output
   fin.entry
@@ -3375,10 +3343,6 @@ FUNCTION {periodical}
   new.block
   format.address.publisher output
   format.date output
-  "" set.punct
-  format.urldate output
-  format.url output
-  format.doi output
   new.block
   format.note output
   fin.entry
@@ -3399,10 +3363,6 @@ FUNCTION {proceedings}
   format.date output
   bbl.pages.colon set.punct
   format.pages output
-  "" set.punct
-  format.urldate output
-  format.url output
-  format.doi output
   new.block
   format.note output
   fin.entry
@@ -3445,10 +3405,6 @@ FUNCTION {thesis}
   format.date output
   bbl.pages.colon set.punct
   format.pages output
-  "" set.punct
-  format.urldate output
-  format.url output
-  format.doi output
   new.block
   format.note output
   fin.entry
@@ -3480,10 +3436,6 @@ FUNCTION {techreport}
   if$
   "" set.punct
   format.creation.modification.date output
-  "" set.punct
-  format.urldate output
-  format.url output
-  format.doi output
   new.block
   format.note output
   fin.entry

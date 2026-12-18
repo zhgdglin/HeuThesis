@@ -11,7 +11,7 @@
 %               https://github.com/Li-Wenhui/HeuThesis.git
 %
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-\documentclass[type=master,profdegree=true,researchtype=applicationresearch,library=true,fontset=windows]{heuthesisbook}% 电子版无空白页；打印装订版改为 openright=true,pageempty=true
+\documentclass[type=master,profdegree=true,researchtype=applicationresearch,openright=true,pageempty=true,fontset=windows]{heuthesisbook}% 右页起章且空白页无页眉页脚
 % 此处选项中不要有空格
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 % 必填选项
@@ -85,7 +85,7 @@
 %\listoftables      % 表格目录, 如不需要可用 % 注释掉下面两行
 
 %%----------  论文主体，可以根据需要添加章节 --------------
-%\cleardoublepage % 打印装订版取消注释以控制右开页
+\cleardoublepage % 右页起章
 \mainmatter
 \include{body/chap01}
 \include{body/chap02}

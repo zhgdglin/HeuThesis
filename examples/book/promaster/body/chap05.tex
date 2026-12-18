@@ -260,7 +260,7 @@
 \end{table}
 
 \FloatBarrier
-\subsection{胶州湾海试通信与首达径测时实测验证}
+\subsection{胶州湾海试通信与测时验证}
 \label{sec:chap05_sea_trial}
 
 为检验所提 SFH-MFSK 通信算法在真实海洋信道中的同步与解调性能，于 2026 年 12 月 10 日在胶州湾湾口团岛头至薛家岛深水槽海域开展了固定距离连续发射海试，试验点位与水声布放几何关系如图~\ref{fig:chap05_sea_site} 所示。试验区水深约 $60\,\mathrm{m}$，收发水平距离 $1.5\,\mathrm{km}$（基线方位角 $65^\circ$），发射换能器布放深度 $5\,\mathrm{m}$，接收水听器布放深度 $10\,\mathrm{m}$。发送端连续循环发射 8 帧 SFH-MFSK 信号（每帧 $10$ 字节、$40$ 符号、$80$ 比特，每跳承载 $2$ 个符号，跳频最小间隔 $d_{\min}=2\,\mathrm{kHz}$，帧长 $1.464\,\mathrm{s}$）；接收端以 $100\,\mathrm{kHz}$ 采样率、$24$ 位量化精度及 $20.0\,\mathrm{dB}$ 前置增益连续记录，离线处理时按接收机基线重采样至 $62.5\,\mathrm{kHz}$ 并经 $8.8$--$13.2\,\mathrm{kHz}$ 四阶带通滤波后送入双 LFM 联合同步与四通道并行自适应 Notch 解调器。扣除发射前纯环境噪声后，连续接收过程共捕获完整数据帧 $126$ 帧（合计 $10080$ 比特）。
@@ -361,11 +361,12 @@
 \begin{table}[!htbp]
   \caption{室内水槽与胶州湾外场往返测距实测结果}
   \label{tab:exp_ranging}
-  \vspace{0.5em}\centering\wuhao
+  \vspace{0.3em}\hfill{\wuhao 单位：m}\par\vspace{2pt}
+  \centering\wuhao
   \setlength{\tabcolsep}{4pt}
   \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}ccccc@{}}
     \toprule[1.5pt]
-    真实距离/m & 测量均值/m & 均方根误差/m & 最大误差/m & 备注 \\
+    真实距离 & 测量均值 & 均方根误差 & 最大误差 & 备注 \\
     \midrule[1pt]
     5 & 5.03 & 0.08 & 0.15 & 室内水槽试验 \\
     1500 & 1501.40 & 2.10 & 4.20 & 胶州湾外场试验 \\
@@ -376,11 +377,12 @@
 \begin{table}[!htbp]
   \caption{水下机内部处理延时近距离自校实测结果}
   \label{tab:proc_delay}
-  \vspace{0.5em}\centering\wuhao
+  \vspace{0.3em}\hfill{\wuhao 单位：ms}\par\vspace{2pt}
+  \centering\wuhao
   \setlength{\tabcolsep}{4pt}
   \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}cccc@{}}
     \toprule[1.5pt]
-    测量次数 & 均值/ms & 标准差/ms & 最大偏差/ms \\
+    测量次数/次 & 均值 & 标准差 & 最大偏差 \\
     \midrule[1pt]
     20 & 24.60 & 0.50 & 1.20 \\
     \bottomrule[1.5pt]

@@ -40,17 +40,17 @@
 
 水声信道是典型的时变、频变、空变信道。声波在海水中传播时，其能量损耗主要由几何扩展损失和介质吸收损失构成，同时还会受到海面、海底反射以及介质不均匀性引起的散射和声线弯曲影响。对于传播距离为 $r$、工作频率为 $f$ 的声信号，工程上可将传播损失近似表示为
 \begin{chap02equation}
-  TL(r,f) = 10K\lg r + \alpha(f)\frac{r}{1000}
+  \mathrm{TL}(r,f) = 10K\lg r + \alpha(f)\frac{r}{1000}
   \label{eq:transmission_loss}
 \end{chap02equation}
 其中，$r$ 的单位为 m，$K$ 为几何扩展因子，球面扩展和柱面扩展时分别取 $K=2$ 和 $K=1$；$\alpha(f)$ 为海水吸收系数，单位为 dB/km。式~\eqref{eq:transmission_loss}中的第一项描述声波波阵面随传播距离增加而产生的几何扩展损失，第二项描述海水弛豫效应和热传导造成的声能吸收损失。海水中的吸收系数与频率、温度、盐度、酸碱度和静压力等因素有关，工程上可采用经验公式估算\cite{ainslieSimplifiedFormulaViscous1998}。通常情况下，$\alpha(f)$ 随频率升高而增大，因此提高工作频率虽然有利于获得更大的可用带宽，却会加剧远距离传播衰减。这种频率与传播距离之间的折中，是水声通信系统工作频段和通信距离设计的重要约束\cite{hovemRayTraceModeling2013,stojanovicRelationshipCapacityDistance2006,vanWalreePropagationScatteringEffects2013}。
 
-以声学释放器的设计指标为例，系统最大工作距离取 $r=2000\,\mathrm{m}$，中心频率为 $12\,\mathrm{kHz}$，几何扩展按球面扩展模型（$K=2$）计；结合典型海水吸收系数估算，单程传播损失的设计基准为 $TL_{\mathrm{proj}} \approx 69.01\,\mathrm{dB}$。依据声呐方程，接收换能器输出端的电信号电平可近似写为
+以声学释放器的设计指标为例，系统最大工作距离取 $r=2000\,\mathrm{m}$，中心频率为 $12\,\mathrm{kHz}$，几何扩展按球面扩展模型（$K=2$）计；结合典型海水吸收系数估算，单程传播损失的设计基准为 $\mathrm{TL}_{\mathrm{proj}} \approx 69.01\,\mathrm{dB}$。依据声呐方程，接收换能器输出端的电信号电平可近似写为
 \begin{chap02equation}
-  RL = SL - TL + ML
+  \mathrm{RL} = \mathrm{SL} - \mathrm{TL} + \mathrm{ML}
   \label{eq:received_level}
 \end{chap02equation}
-其中，$SL$ 为发射声源级（单位 $\mathrm{dB\ re\ 1\,\mu Pa@1\,m}$），$ML$ 为接收换能器灵敏度（单位 $\mathrm{dB\ re\ 1\,V/\mu Pa}$），$RL$ 为换能器输出端的电信号电平（单位 $\mathrm{dB\ re\ 1\,V}$）。系统链路预算中，发射声源级约为 $190\,\mathrm{dB\ re\ 1\,\mu Pa@1\,m}$，接收换能器在 $12\,\mathrm{kHz}$ 附近的灵敏度约为 $-177.2\,\mathrm{dB\ re\ 1\,V/\mu Pa}$；将传播损失与前置放大增益共同纳入链路预算，即可评估解调电路输入端的有效信号动态范围。上述传播损耗预算直接制约通信链路的信噪比，也决定了接收机增益配置、滤波器通带设计及 SFH-MFSK 信号的可靠检测门限。
+其中，$\mathrm{SL}$ 为发射声源级（单位 $\mathrm{dB\ re\ 1\,\mu Pa@1\,m}$），$\mathrm{ML}$ 为接收换能器灵敏度（单位 $\mathrm{dB\ re\ 1\,V/\mu Pa}$），$\mathrm{RL}$ 为换能器输出端的电信号电平（单位 $\mathrm{dB\ re\ 1\,V}$）。系统链路预算中，发射声源级约为 $190\,\mathrm{dB\ re\ 1\,\mu Pa@1\,m}$，接收换能器在 $12\,\mathrm{kHz}$ 附近的灵敏度约为 $-177.2\,\mathrm{dB\ re\ 1\,V/\mu Pa}$；将传播损失与前置放大增益共同纳入链路预算，即可评估解调电路输入端的有效信号动态范围。上述传播损耗预算直接制约通信链路的信噪比，也决定了接收机增益配置、滤波器通带设计及 SFH-MFSK 信号的可靠检测门限。
 
 海水中的声速 $c$ 由温度 $T$、盐度 $S$ 和深度 $z$ 共同决定，工程上常采用经验公式近似。本文采用的表达式源自海洋声速经验模型，其适用范围覆盖常见海洋温度、盐度和深度条件\cite{mackenzieNineTermEquationSound1981}，可写为
 \begin{chap02equation}
@@ -58,7 +58,7 @@
   \label{eq:sound_speed}
 \end{chap02equation}
 
-声速随深度的变化形成声速剖面，进而决定声线的折射路径。声速梯度会改变声线传播方向和传播时延，因而不能在高精度测距中简单地将传播距离除以单一平均声速。已有研究表明，声速分层效应会直接影响水声测距结果，需要通过声线修正或分层传播模型补偿\cite{bergerStratificationEffectCompensation2008,sunRelationshipPropagationTime2019}。是否形成声道轴或会聚区取决于具体海域剖面与作业深度，只有当声道轴落在收发深度之间时，声线才会被约束在声道内传播，不能由深海这一条件单独判定\cite{hovemRayTraceModeling2013}。因此，传播损耗和测距修正应采用与目标海域相符的声速资料或明确的假设模型；本文后续开展测距仿真验证时，即依托中国南海实测温盐深（Conductivity-Temperature-Depth, CTD）剖面数据按式~\eqref{eq:sound_speed} 换算分层声速剖面。
+声速随深度的变化形成声速剖面，进而决定声线的折射路径。声速梯度会改变声线传播方向和传播时延，因而不能在高精度测距中简单地将传播距离除以单一平均声速。已有研究表明，声速分层效应会直接影响水声测距结果，需要通过声线修正或分层传播模型补偿\cite{bergerStratificationEffectCompensation2008,sunRelationshipPropagationTime2019}。是否形成声道轴或会聚区取决于具体海域剖面与作业深度，只有当声道轴落在收发深度之间时，声线才会被约束在声道内传播，不能由深海这一条件单独判定\cite{hovemRayTraceModeling2013}。因此，传播损耗和测距修正应采用与目标海域相符的声速资料或明确的假设模型；本文后续开展测距仿真验证时，即依托中国南海实测 CTD 剖面数据按式~\eqref{eq:sound_speed} 换算分层声速剖面。
 
 \subsection{多径扩展与频率选择性衰落}
 \label{sec:chap02_multipath}
@@ -133,7 +133,7 @@
 
 跳频（Frequency Hopping, FH）依据预定图案在多个离散载频间切换传输，在每个驻留区间内以窄带方式发送一个或多个信息符号。与直接序列扩频相比，跳频体制的同步对象简化为帧起点与驻留区间边界，不要求载波相位在跳间连续，接收端可逐跳独立完成非相干能量判决而无需载波恢复\cite{LiuChuanQingJiZhongTiaoPinTongXinJiShuXingNengFenXi2006,SongDongPoTiaoPinXuLieSheJiYanJiuXianZhuangYuWeiLaiFaZhan2024}。当局部频点遭受窄带干扰或深衰落时，受损信号仅局限于命中该频点的部分符号，其余频跳仍可恢复，从而形成频率分集增益\cite{LiangZhaoZhengJiYuLiuErHaiMFSKTiaoPinTongXinDeKangBuFenPinDaiGanRaoXingNengYuShiXian1995,YueLingShuiShengTiaoPinTongXinXiTongXingNengFangZhenYanJiu2009}。在多声学释放器与低速水声遥控系统中，跳频体制的工程可行性已得到广泛验证\cite{LiBoDuoYongHuShuiShengFHMFSKTongXinJiShuLiLunYuShiXianYanJiu2018,NiXiaoYuanJiYuFHMFSKDeShuiShengTongXinYanJiu2015,liuFHFSKRemoteControl2021}，其主要约束在于跳频切换瞬态及可用通带内的频点数限制。
 
-线性调频（Linear Frequency Modulation, LFM）以宽带扫频脉冲作为扩频波形，接收端通过匹配滤波获得脉冲压缩增益与尖锐的时间相关峰，正、负斜率扫频配合还可抵消一阶多普勒影响，天然适用于同步捕获与高精度测距；但单个扫频脉冲的信息承载效率较低，较少直接用作长数据帧的信息调制波形。
+线性调频以宽带扫频脉冲作为扩频波形，接收端通过匹配滤波获得脉冲压缩增益与尖锐的时间相关峰，正、负斜率扫频配合还可抵消一阶多普勒影响，天然适用于同步捕获与高精度测距；但单个扫频脉冲的信息承载效率较低，较少直接用作长数据帧的信息调制波形。
 
 跳时体制通过脉冲在时隙内的位置编码信息，混合扩频则将跳频与直接序列相结合以同时获取频率分集与码分增益，两类方案在同步精度及多域捕获方面的机理与性能已有较多探讨\cite{FengJianLiFHDSHunHeKuoPinJiShuZaiShuiShengTongXinZhongDeYingYongYanJiu2007,YangWenGeFeiYuanChunBianMaDeFeiXiangGanHunHeDSSFHMFSKDiaoZhiKuoPinTongXinXiTongZaiBuFenDaiKuanDuoPinGanRaoShiDeXingNengFenXi2001,ZhaoYanLeiFHDSHunHeXiTongXinHaoTongBuJiShuYanJiu2011}。对于单链路短指令遥控场景，其额外引入的多层码相位与精密时基同步将推高硬件复杂度与静态功耗。
 
@@ -192,7 +192,7 @@
 \subsection{检测性能与差错控制}
 \label{sec:chap02_ber}
 
-本文数据段在每个跳频驻留区间内采用 $M$ 进制频移键控（MFSK）承载信息符号。当 $M$ 取 $2$ 的整数次幂且采用二进制分组映射时，单个符号携带 $\log_2 M$ 比特信息；若相邻子频点间隔满足非相干正交条件，接收端无需恢复载波相位，直接比较 $M$ 条候选支路的非相干包络或能量即可完成逐符号判决\cite{BaoYeFanJiYuMFSKDeShuiShengTongXinJiShuYanJiuJiQiYingJianShiXian2020}。在存在多普勒频移的水声信道中，虽然非相干检测省去了载波相位跟踪，但过大频偏仍会破坏子频点正交性并引起支路间能量泄漏，故参数规划时需使子频点间隔明显大于最大预期多普勒频移。
+本文数据段在每个跳频驻留区间内采用 MFSK 调制承载信息符号。当进制数 $M$ 取 $2$ 的整数次幂且采用二进制分组映射时，单个符号携带 $\log_2 M$ 比特信息；若相邻子频点间隔满足非相干正交条件，接收端无需恢复载波相位，直接比较 $M$ 条候选支路的非相干包络或能量即可完成逐符号判决\cite{BaoYeFanJiYuMFSKDeShuiShengTongXinJiShuYanJiuJiQiYingJianShiXian2020}。在存在多普勒频移的水声信道中，虽然非相干检测省去了载波相位跟踪，但过大频偏仍会破坏子频点正交性并引起支路间能量泄漏，故参数规划时需使子频点间隔明显大于最大预期多普勒频移。
 
 在加性高斯白噪声信道下，正交 MFSK 非相干检测的理论误符号率为
 \begin{chap02equation}
