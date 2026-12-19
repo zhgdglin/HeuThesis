@@ -54,9 +54,13 @@
 
 海水中的声速 $c$ 由温度 $T$、盐度 $S$ 和深度 $z$ 共同决定，工程上常采用经验公式近似。本文采用的表达式源自海洋声速经验模型，其适用范围覆盖常见海洋温度、盐度和深度条件\cite{mackenzieNineTermEquationSound1981}，可写为
 \begin{chap02equation}
-  c(T,S,z) = 1449.2 + 4.6T - 0.055T^{2} + 2.9\times10^{-4}T^{3} + (1.34-0.01T)(S-35) + 0.016z
+  \begin{split}
+    c(T,S,z) = {} & 1449.2 + 4.6T - 0.055T^{2} + 2.9\times10^{-4}T^{3} \\
+                  & + (1.34-0.01T)(S-35) + 0.016z
+  \end{split}
   \label{eq:sound_speed}
 \end{chap02equation}
+其中，$c$ 为海水声速（单位 $\mathrm{m/s}$），$T$ 为海水温度（单位 $^\circ\mathrm{C}$），$S$ 为海水盐度（实用盐度单位，Practical Salinity Unit, PSU），$z$ 为水深（单位 $\mathrm{m}$）。
 
 声速随深度的变化形成声速剖面，进而决定声线的折射路径。声速梯度会改变声线传播方向和传播时延，因而不能在高精度测距中简单地将传播距离除以单一平均声速。已有研究表明，声速分层效应会直接影响水声测距结果，需要通过声线修正或分层传播模型补偿\cite{bergerStratificationEffectCompensation2008,sunRelationshipPropagationTime2019}。是否形成声道轴或会聚区取决于具体海域剖面与作业深度，只有当声道轴落在收发深度之间时，声线才会被约束在声道内传播，不能由深海这一条件单独判定\cite{hovemRayTraceModeling2013}。因此，传播损耗和测距修正应采用与目标海域相符的声速资料或明确的假设模型；本文后续开展测距仿真验证时，即依托中国南海实测 CTD 剖面数据按式~\eqref{eq:sound_speed} 换算分层声速剖面。
 

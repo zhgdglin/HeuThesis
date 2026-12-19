@@ -808,8 +808,8 @@ def fig_frame_waveform():
     t_pre_end = n_pre / cfg["fs"] * 1e3
     t_end = len(tx) / cfg["fs"] * 1e3
 
-    fig = plt.figure(figsize=(6.6, 4.2))
-    gs = fig.add_gridspec(2, 2, height_ratios=[1.3, 1.0], hspace=0.62,
+    fig = plt.figure(figsize=(6.6, 4.75))
+    gs = fig.add_gridspec(2, 2, height_ratios=[1.25, 1.0], hspace=0.78,
                           wspace=0.30)
 
     # (a) 整帧时频图：前导上/下扫频双 LFM + 直接进入 20 跳数据段
@@ -834,7 +834,7 @@ def fig_frame_waveform():
     ax.set_ylim(cfg["f_lo"] / 1e3 - 0.3, cfg["f_hi"] / 1e3 + 0.3)
     ax.set_xlabel("时间 / ms", fontsize=8)
     ax.set_ylabel("频率 / kHz", fontsize=8)
-    ax.text(0.5, -0.32, "(a) 整帧时频图（白点线为跳频基准，虚线为前导与数据边界）", transform=ax.transAxes, ha="center", va="top", fontsize=9)
+    ax.text(0.5, -0.36, "(a) 整帧时频图（白点线为跳频基准，虚线为前导与数据边界）", transform=ax.transAxes, ha="center", va="top", fontsize=9)
     ax.tick_params(labelsize=7.5)
 
     # (b) 前导的瞬时频率：先上扫频、再下扫频
@@ -856,7 +856,7 @@ def fig_frame_waveform():
     ax.set_ylim(8.7, 13.5)
     ax.set_xlabel("时间 / ms", fontsize=8)
     ax.set_ylabel("瞬时频率 / kHz", fontsize=8)
-    ax.text(0.5, -0.32, "(b) 前导：正负扫频双 LFM", transform=ax.transAxes, ha="center", va="top", fontsize=9)
+    ax.text(0.5, -0.46, "(b) 前导：正负扫频双 LFM", transform=ax.transAxes, ha="center", va="top", fontsize=9)
     ax.tick_params(labelsize=7.5)
 
     # (c) 数据段前 4 跳/8 符号放大
@@ -877,9 +877,10 @@ def fig_frame_waveform():
     ax.set_ylim(cfg["f_lo"] / 1e3 - 0.3, cfg["f_hi"] / 1e3 + 0.4)
     ax.set_xlabel("数据段内时间 / ms", fontsize=8)
     ax.set_ylabel("频率 / kHz", fontsize=8)
-    ax.text(0.5, -0.32, "(c) 数据段 4 跳/8 符号放大（粗虚线为跳边界）", transform=ax.transAxes, ha="center", va="top", fontsize=9)
+    ax.text(0.5, -0.46, "(c) 数据段 4 跳/8 符号放大（粗虚线为跳边界）", transform=ax.transAxes, ha="center", va="top", fontsize=9)
     ax.tick_params(labelsize=7.5)
 
+    fig.subplots_adjust(left=0.09, right=0.98, top=0.92, bottom=0.14)
     fig.savefig(os.path.join(FIGDIR, "sim_sfh_frame.pdf"))
     plt.close(fig)
     return dict(n_pre_ms=t_pre_end, t_end_ms=t_end,
@@ -1143,7 +1144,7 @@ def fig_notch():
     t_ms = np.arange(n) / cfg["fs"] * 1e3
     seg_lim = np.array([0.0, n / cfg["fs"] * 1e3])
 
-    fig, axes = plt.subplots(2, 2, figsize=(6.6, 3.6))
+    fig, axes = plt.subplots(2, 2, figsize=(6.6, 4.55))
 
     # 四路并联一次跑完，得到 y(k) 与各路包络；再逐符号跑一次取判决量
     bank = NotchBank(cfg)
@@ -1160,7 +1161,7 @@ def fig_notch():
     ax.set_xlim(seg_lim)
     ax.set_xlabel("时间 / ms", fontsize=8)
     ax.set_ylabel("幅度", fontsize=8)
-    ax.text(0.5, -0.28, r"(a) 时域（$E_s/N_0=%g$ dB）" % esn0_db, transform=ax.transAxes, ha="center", va="top", fontsize=9)
+    ax.text(0.5, -0.40, r"(a) 时域（$E_s/N_0=%g$ dB）" % esn0_db, transform=ax.transAxes, ha="center", va="top", fontsize=9)
     ax.legend(fontsize=6.2, ncol=3, loc="lower center")
     ax.tick_params(labelsize=7.5)
 
@@ -1179,7 +1180,7 @@ def fig_notch():
     ax.set_yticks([-80, -60, -40, -20, 0])
     ax.set_xlabel("频率 / kHz", fontsize=8)
     ax.set_ylabel("幅度 / dB", fontsize=8)
-    ax.text(0.5, -0.28, "(b) 频域：四路子频点的保留", transform=ax.transAxes, ha="center", va="top", fontsize=9)
+    ax.text(0.5, -0.40, "(b) 频域：四路子频点的保留", transform=ax.transAxes, ha="center", va="top", fontsize=9)
     ax.legend(fontsize=6.2, ncol=3, loc="upper center", framealpha=0.92,
               handlelength=1.4, columnspacing=1.0, borderpad=0.3)
     ax.tick_params(labelsize=7.5)
@@ -1196,7 +1197,7 @@ def fig_notch():
     ax.set_ylim(0, 1.95)
     ax.set_xlabel("时间 / ms", fontsize=8)
     ax.set_ylabel(r"支路包络 $H_i(k)$", fontsize=8)
-    ax.text(0.5, -0.28, "(c) 四路支路包络（阴影为发声段）", transform=ax.transAxes, ha="center", va="top", fontsize=9)
+    ax.text(0.5, -0.40, "(c) 四路支路包络（阴影为发声段）", transform=ax.transAxes, ha="center", va="top", fontsize=9)
     ax.legend(fontsize=6.2, ncol=2, loc="upper left", framealpha=0.92)
     ax.tick_params(labelsize=7.5)
 
@@ -1210,11 +1211,11 @@ def fig_notch():
     ax.set_xticklabels(["%g" % (f / 1e3) for f in brs], fontsize=7.5)
     ax.set_xlabel("子频点 / kHz", fontsize=8)
     ax.set_ylabel(r"$\bar H_i$", fontsize=8)
-    ax.text(0.5, -0.28, "(d) 各符号的四路判决量", transform=ax.transAxes, ha="center", va="top", fontsize=9)
+    ax.text(0.5, -0.40, "(d) 各符号的四路判决量", transform=ax.transAxes, ha="center", va="top", fontsize=9)
     ax.legend(fontsize=6.2, ncol=2)
     ax.tick_params(labelsize=7.5)
 
-    fig.tight_layout(pad=0.4)
+    fig.tight_layout(pad=0.4, h_pad=2.2)
     fig.savefig(os.path.join(FIGDIR, "sim_sfh_notch.pdf"))
     plt.close(fig)
     return dict(esn0=esn0_db, brs=list(brs),

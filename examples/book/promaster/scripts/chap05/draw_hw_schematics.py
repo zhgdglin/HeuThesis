@@ -290,8 +290,8 @@ def draw_afe_schematic():
         wire(ax, [uo, (x_out, uo[1])])
         dot(ax, x_out, uo[1])
         wire(ax, [(xm, y_sig), (xm, y_sig + 0.68)])
-        cap_h(ax, xm, x_out, y_sig + 0.68, c2_lbl, lpos="top", dy=0.20)
-        wire(ax, [(x_out, y_sig + 0.68), (x_out, uo[1])])
+        cap_h(ax, xm, ut[0] - 0.25, y_sig + 0.68, c2_lbl, lpos="top", dy=0.20)
+        wire(ax, [(ut[0] - 0.25, y_sig + 0.68), (x_out, y_sig + 0.68), (x_out, uo[1])])
         # Topmost feedback R3 from U(-) to output
         wire(ax, [(ut[0] - 0.12, y_sig), (ut[0] - 0.12, y_sig + 1.24)])
         res_h(ax, ut[0] - 0.12, x_out, y_sig + 1.24, r3_lbl, lpos="top", dy=0.14)
@@ -316,7 +316,7 @@ def draw_afe_schematic():
     term(ax, 13.30, y4_out + 0.50, label="OUT_ADC\n(至 ADC)", pos="right", dx=0.14, fontsize=8.0)
     term(ax, 13.30, y4_out - 0.50, label="TO_WAKEUP\n(至唤醒)", pos="right", dx=0.14, fontsize=8.0)
 
-    ax.text(7.20, 0.08, r"注：单电源供电下各偏置节点接参考电压 $V_{\mathrm{ref}}=V_{\mathrm{CC}}/2$；通带 $9$--$13\,\mathrm{kHz}$，总增益上限约 $84\,\mathrm{dB}$。",
+    ax.text(7.20, 0.08, r"注：单电源供电下各偏置节点接参考电压 $V_{\mathrm{ref}}=V_{\mathrm{CC}}/2$；通带 $9\text{–}13\,\mathrm{kHz}$，总增益上限约 $84\,\mathrm{dB}$。",
             fontsize=8.0, color=C_NOTE, ha="center", va="bottom")
 
     out_pdf = OUTDIR / "afe_preamp_schematic.pdf"

@@ -509,8 +509,8 @@ def fig_monotone(za=10.0, zb=950.0):
         ax.set_xlim(0, 90)
         ax.grid(alpha=0.25, lw=0.4)
     axes[0].legend(fontsize=7.5, loc="upper right")
-    axes[0].text(0.5, -0.25, "(a) 单程传播时间", transform=axes[0].transAxes, ha="center", va="top", fontsize=9.5)
-    axes[1].text(0.5, -0.25, "(b) 水平距离", transform=axes[1].transAxes, ha="center", va="top", fontsize=9.5)
+    axes[0].text(0.5, -0.28, "(a) 单程传播时间", transform=axes[0].transAxes, ha="center", va="top", fontsize=9.5)
+    axes[1].text(0.5, -0.28, "(b) 水平距离", transform=axes[1].transAxes, ha="center", va="top", fontsize=9.5)
     fig.tight_layout()
     fig.savefig(os.path.join(FIGDIR, "sim_monotone.pdf"))
     plt.close(fig)
@@ -855,8 +855,7 @@ def fig_typical_profiles(za=10.0, zb=950.0, H=2000.0):
     ax.grid(alpha=0.25, lw=0.4)
     ax.legend(fontsize=6.4, loc="lower right", frameon=True,
               facecolor="white", framealpha=0.88, edgecolor="none")
-    ax.text(0.03, 0.05, "(b)", transform=ax.transAxes, fontsize=9,
-            va="bottom", ha="left")
+    ax.text(0.5, -0.25, "(b) 声线相对直线弦前伸量", transform=ax.transAxes, ha="center", va="top", fontsize=9.5)
 
     fig.tight_layout(w_pad=1.2)
     fig.savefig(os.path.join(FIGDIR, "sim_typical_profiles.pdf"))
@@ -895,7 +894,7 @@ def fig_convergence(za=10.0, zb=950.0, H=2000.0):
     sci_axis(axes[0], "y")
     axes[0].grid(alpha=0.25, lw=0.4, which="both")
     axes[0].legend(fontsize=7, loc="upper right")
-    axes[0].text(0.5, -0.25, "(a) 二分残差收敛曲线", transform=axes[0].transAxes, ha="center", va="top", fontsize=9.5)
+    axes[0].text(0.5, -0.28, "(a) 二分残差收敛曲线", transform=axes[0].transAxes, ha="center", va="top", fontsize=9.5)
 
     keys = list(TYPICAL_PROFILES)
     x = np.arange(len(keys))
@@ -903,14 +902,14 @@ def fig_convergence(za=10.0, zb=950.0, H=2000.0):
     lg = [np.log2(report[k]["n_angle"]) for k in keys]
     axes[1].bar(x - 0.19, jj, width=0.36, color="#c0392b", label="二分迭代次数")
     axes[1].bar(x + 0.19, lg, width=0.36, color="#1f6f8b",
-                label="遍历网格所需 $\\log_2$ 次")
+                label="遍历次数对数值 $\\log_2 N$")
     axes[1].set_xticks(x)
     axes[1].set_xticklabels([TYPICAL_PROFILES[k][0] for k in keys], fontsize=7)
     axes[1].set_ylabel("搜索次数")
     axes[1].set_ylim(0, max(lg) * 1.35)
     axes[1].grid(alpha=0.25, lw=0.4, axis="y")
     axes[1].legend(fontsize=6.6, loc="upper left")
-    axes[1].text(0.5, -0.25, "(b) 搜索次数对比", transform=axes[1].transAxes, ha="center", va="top", fontsize=9.5)
+    axes[1].text(0.5, -0.28, "(b) 搜索次数对比", transform=axes[1].transAxes, ha="center", va="top", fontsize=9.5)
     fig.tight_layout()
     fig.savefig(os.path.join(FIGDIR, "sim_convergence.pdf"))
     plt.close(fig)
@@ -1156,7 +1155,7 @@ def fig_first_arrival(res, cfg=None):
     p_fa = first_arrival(a, res["gamma"], cfg)
     p_pk = int(np.argmax(a))
 
-    fig, axes = plt.subplots(1, 3, figsize=(6.7, 2.6))
+    fig, axes = plt.subplots(1, 3, figsize=(6.7, 2.8))
 
     ax = axes[0]
     ax.plot((idx - ld) / cfg["fs"] * 1e3, db, "-", lw=0.9, color="#1f6f8b",
@@ -1177,7 +1176,7 @@ def fig_first_arrival(res, cfg=None):
     ax.grid(alpha=0.25, lw=0.4)
     ax.legend(fontsize=6.2, loc="upper right", handlelength=1.3, ncol=2,
               borderpad=0.2, labelspacing=0.15, columnspacing=0.8)
-    ax.text(0.5, -0.26, "(a) 匹配滤波输出与门限", transform=ax.transAxes, ha="center", va="top", fontsize=9.5)
+    ax.text(0.5, -0.32, "(a) 匹配滤波输出与门限", transform=ax.transAxes, ha="center", va="top", fontsize=9.5)
 
     ax = axes[1]
     es = np.array(res["esn0"])
@@ -1198,7 +1197,7 @@ def fig_first_arrival(res, cfg=None):
     ax.legend(fontsize=6.2, loc="center right", ncol=1, handlelength=1.3,
               borderpad=0.25, labelspacing=0.18,
               frameon=True, facecolor="white", framealpha=0.90, edgecolor="none")
-    ax.text(0.5, -0.25, "(b) 相对直线弦前伸量", transform=ax.transAxes, ha="center", va="top", fontsize=9.5)
+    ax.text(0.5, -0.32, "(b) 正确锁定时的时延误差", transform=ax.transAxes, ha="center", va="top", fontsize=9.5)
 
     ax = axes[2]
     ax.plot(es, res["miss"], "o-", ms=3, lw=1.0, color="#1f6f8b", label="漏检")
@@ -1208,7 +1207,7 @@ def fig_first_arrival(res, cfg=None):
     ax.set_ylim(-3, 103)
     ax.grid(alpha=0.25, lw=0.4)
     ax.legend(fontsize=6.2, loc="center right")
-    ax.text(0.5, -0.26, "(c) 漏检与误锁比例", transform=ax.transAxes, ha="center", va="top", fontsize=9.5)
+    ax.text(0.5, -0.32, "(c) 漏检与误锁比例", transform=ax.transAxes, ha="center", va="top", fontsize=9.5)
 
     fig.tight_layout(w_pad=1.4)
     fig.savefig(os.path.join(FIGDIR, "sim_first_arrival.pdf"))
@@ -1268,7 +1267,7 @@ def fig_efficiency(res):
     sci_axis(ax, "x")
     ax.grid(alpha=0.25, lw=0.4, which="both")
     ax.legend(fontsize=6.5, loc="upper right")
-    ax.text(0.5, -0.25, "(a) 二分迭代次数", transform=ax.transAxes, ha="center", va="top", fontsize=9.5)
+    ax.text(0.5, -0.28, "(a) 二分迭代次数", transform=ax.transAxes, ha="center", va="top", fontsize=9.5)
 
     ax = axes[1]
     Is = np.array(res["Is_list"])
@@ -1287,7 +1286,7 @@ def fig_efficiency(res):
     ax.grid(alpha=0.25, lw=0.4, which="both")
     ax.legend(fontsize=6.2, loc="center left", handlelength=1.5,
               borderpad=0.25, labelspacing=0.25)
-    ax.text(0.5, -0.25, "(b) 逐层运算次数", transform=ax.transAxes, ha="center", va="top", fontsize=9.5)
+    ax.text(0.5, -0.28, "(b) 逐层运算次数", transform=ax.transAxes, ha="center", va="top", fontsize=9.5)
 
     fig.tight_layout()
     fig.savefig(os.path.join(FIGDIR, "sim_efficiency.pdf"))

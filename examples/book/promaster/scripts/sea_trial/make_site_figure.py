@@ -100,7 +100,7 @@ def main():
     ax1.text(0.94, 0.74, "N", transform=ax1.transAxes, color="white",
              fontsize=7.5, fontweight="bold", ha="center", va="top")
 
-    ax1.set_xlabel("(a) 胶州湾海试试验点位标注图", fontsize=8.5, labelpad=5)
+    # 分图题将在绘图末统一对齐底部水平基线
 
     # ---------------- (b) 水声收发布放垂直剖面示意 ----------------
     ax2.set_xlim(0.0, 10.0)
@@ -150,9 +150,14 @@ def main():
     )
     ax2.text(5.0, -6.45, coord_txt, color="#334155", fontsize=6.8, ha="center", va="center", linespacing=1.35)
 
-    ax2.text(5.0, -7.65, "(b) 水声收发布放垂直剖面示意", color="black", fontsize=8.5, ha="center", va="top")
+    # 统一对齐 (a)(b) 两个分图题的水平基线
+    fig.canvas.draw()
+    b1, b2 = ax1.get_position(), ax2.get_position()
+    y_cap = min(b1.y0, b2.y0) - 0.035
+    fig.text(0.5 * (b1.x0 + b1.x1), y_cap, "(a) 胶州湾海试试验点位标注图", color="black", fontsize=8.5, ha="center", va="top")
+    fig.text(0.5 * (b2.x0 + b2.x1), y_cap, "(b) 水声收发布放垂直剖面示意", color="black", fontsize=8.5, ha="center", va="top")
 
-    fig.savefig(FIGDIR / "jiaozhou_trial_site.pdf", dpi=600)
+    fig.savefig(FIGDIR / "jiaozhou_trial_site.pdf", dpi=600, bbox_inches="tight", pad_inches=0.05)
     fig.savefig(SCRATCH / "jiaozhou_trial_site.png", dpi=200)
     plt.close(fig)
     print("Saved:", FIGDIR / "jiaozhou_trial_site.pdf")

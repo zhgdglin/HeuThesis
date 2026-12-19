@@ -197,7 +197,7 @@ def main():
     print(json.dumps(stats, ensure_ascii=False, indent=2))
 
     # ---------------- Plot sea_trial_toa_ranging.pdf ----------------
-    fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(6.0, 4.6), gridspec_kw={"hspace": 0.68})
+    fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(6.0, 4.85), gridspec_kw={"hspace": 0.75})
     idx = np.arange(1, len(res_mid) + 1)
 
     ax1.plot(idx, res_mid, "o-", color="#1f4e79", ms=2.0, lw=0.65, label="双 LFM 首达径测时残差")
@@ -210,7 +210,7 @@ def main():
     ax1.set_ylabel(r"测时残差 $\delta t$ / $\mu\mathrm{s}$")
     ax1.grid(True, ls=":", lw=0.4, alpha=0.6)
     ax1.legend(loc="upper right", ncol=2, fontsize=7.5)
-    ax1.text(0.5, -0.32, "(a) 连续 126 帧双 LFM 首达径到达时刻残差与等效单程距离抖动", transform=ax1.transAxes, ha="center", va="top", fontsize=9.5)
+    ax1.text(0.5, -0.38, "(a) 连续 126 帧双 LFM 首达径到达时刻残差与等效单程距离抖动", transform=ax1.transAxes, ha="center", va="top", fontsize=9.5)
 
     ax1r = ax1.twinx()
     ax1r.set_ylim(-145 * 0.15, 145 * 0.15)
@@ -234,7 +234,7 @@ def main():
     lines = l1 + [l2]
     labels = [ln.get_label() for ln in lines]
     ax2.legend(lines, labels, loc="upper right", ncol=2, fontsize=7.5)
-    ax2.text(0.5, -0.32, "(b) 正负扫频峰位差与实测次级多径峰幅比（多径误锁率 0%）", transform=ax2.transAxes, ha="center", va="top", fontsize=9.5)
+    ax2.text(0.5, -0.38, "(b) 正负扫频峰位差与实测次级多径峰幅比（多径误锁率 0%）", transform=ax2.transAxes, ha="center", va="top", fontsize=9.5)
 
     out_pdf = FIGDIR / "sea_trial_toa_ranging.pdf"
     fig.savefig(out_pdf)

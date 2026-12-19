@@ -3140,7 +3140,7 @@ FUNCTION {archive}
   % new.block
   % format.translators output
   new.block
-  format.address.publisher output
+  format.publisher output
   format.date output
   bbl.pages.colon set.punct
   format.pages output
@@ -3162,7 +3162,7 @@ FUNCTION {book}
   new.sentence
   format.edition output
   new.block
-  format.address.publisher output
+  format.publisher output
   format.date output
   bbl.pages.colon set.punct
   format.pages output
@@ -3231,14 +3231,10 @@ FUNCTION {inbook}
       new.block
       format.edition output
       new.block
-      format.address.publisher output
+      format.publisher output
       format.date output
       bbl.pages.colon set.punct
       format.pages output
-      "" set.punct
-      format.urldate output
-      format.url output
-      format.doi output
       new.block
       format.note output
       fin.entry
@@ -3263,7 +3259,7 @@ FUNCTION {incollection}
   new.block
   format.edition output
   new.block
-  format.address.publisher output
+  format.publisher output
   format.date output
   bbl.pages.colon set.punct
   format.pages output
@@ -3282,15 +3278,10 @@ FUNCTION {inproceedings}
     }
     'skip$
   if$
-  new.slash
+  new.block
   booktitle empty$
     { format.eventtitle "eventtitle" output.check }
-    { format.in.ed.booktitle "booktitle" output.check
-      new.block
-      format.edition output
-      new.block
-      format.address.publisher output
-    }
+    { format.booktitle "booktitle" output.check }
   if$
   format.date output
   bbl.pages.colon set.punct
@@ -3341,7 +3332,7 @@ FUNCTION {periodical}
   new.block
   format.periodical.volume output
   new.block
-  format.address.publisher output
+  format.publisher output
   format.date output
   new.block
   format.note output
@@ -3359,7 +3350,7 @@ FUNCTION {proceedings}
   new.sentence
   format.edition output
   new.block
-  format.address.publisher output
+  format.publisher output
   format.date output
   bbl.pages.colon set.punct
   format.pages output
@@ -3401,7 +3392,7 @@ FUNCTION {thesis}
   new.block
   format.btitle "title" output.check
   new.block
-  format.address.publisher output
+  format.publisher output
   format.date output
   bbl.pages.colon set.punct
   format.pages output
@@ -3428,7 +3419,7 @@ FUNCTION {techreport}
   control.url and
   entry.url empty$ not and
     'skip$
-    { format.address.publisher output
+    { format.publisher output
       format.date output
       bbl.pages.colon set.punct
       format.pages output
@@ -3453,20 +3444,17 @@ FUNCTION {webpage}
   "EB" set.entry.type.id
   format.btitle "title" output.check
   new.block
-  publisher empty$
-    'skip$
-    { format.address.publisher output
-      format.date output
-      bbl.pages.colon set.punct
-      format.pages output
-      "" set.punct
+  date empty$
+    { year empty$
+        { "" }
+        { year make.parentheses }
+      if$
     }
+    { date make.parentheses }
   if$
-  format.creation.modification.date output
-  "" set.punct
-  format.urldate "urldate" output.check
+  format.urldate *
+  output
   format.url "url" output.check
-  format.doi output
   new.block
   format.note output
   fin.entry
@@ -3532,7 +3520,7 @@ FUNCTION {map}
       new.block
       format.edition output
       new.block
-      format.address.publisher output
+      format.publisher output
       format.date output
       bbl.pages.colon set.punct
       format.pages output
